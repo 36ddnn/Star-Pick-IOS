@@ -255,7 +255,13 @@ try {
         <div>
           <h2>短视频解析</h2>
         </div>
-        <span class="service-dot" id="serviceDot" title="解析服务状态"></span>
+        <div class="parse-head-right">
+          <button class="parse-mode" id="parseModeBtn" type="button" aria-haspopup="dialog" aria-expanded="false">
+            <span id="parseModeLabel">默认模式</span>
+            <svg class="icon icon-14"><use href="#i-chevron"></use></svg>
+          </button>
+          <span class="service-dot" id="serviceDot" title="解析服务状态"></span>
+        </div>
       </div>
 
       <div class="field" id="linkField">

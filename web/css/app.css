@@ -9676,3 +9676,11 @@ body.is-lyric-view .tabbar,
 body.is-lyric-view .scroll-jump {
   display: none !important;
 }
+/* 解析页模式下拉（默认模式 / 字幕解析）与字幕结果 */
+.parse-head-right { display: flex; align-items: center; gap: 12px; }
+.parse-mode { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 0 12px; border-radius: 16px; background: var(--surface-2); color: var(--ink); font-size: 13px; font-weight: 600; border: none; }
+.parse-mode .icon { color: var(--muted); }
+.sub-body { display: flex; flex-direction: column; gap: 12px; margin: 16px 0; max-height: 44vh; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.sub-para { margin: 0; font-size: 14px; line-height: 1.7; color: var(--ink); }
+.sub-actions { margin-top: 16px; }
+.ms-opt-row.sub-seg span { font-weight: 400; font-size: 14px; color: var(--ink); }

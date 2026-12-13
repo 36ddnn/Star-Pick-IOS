@@ -2726,7 +2726,7 @@ public class MainActivity extends Activity {
   private boolean isAllowedApiHost(String host) {
     if (host == null) return false;
     String h = host.toLowerCase(Locale.ROOT);
-    return h.equals("api.videoparse.cn") || h.equals("gitee.com") || h.equals("raw.gitee.com") || h.equals("www.gitee.com") || h.equals("suo.run") || h.equals("www.boltp.com") || h.equals("boltp.com");
+    return h.equals("api.xiaotuo.net") || h.equals("api.videoparse.cn") || h.equals("gitee.com") || h.equals("raw.gitee.com") || h.equals("www.gitee.com") || h.equals("suo.run") || h.equals("www.boltp.com") || h.equals("boltp.com");
   }
 
   private void openExternalUrl(String url) {
