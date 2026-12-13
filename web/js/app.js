@@ -2,7 +2,7 @@
   'use strict';
 
   const APP_VERSION = "1.4.0";
-  var APP_VERSION_CODE = 334;
+  var APP_VERSION_CODE = 336;
   var REMOTE_BASE = 'https://gitee.com/dingyiyun/Star-Pick/raw/master';
   var REPO_PAGE = 'https://gitee.com/dingyiyun/Star-Pick';
   var API_BASE = 'https://api.videoparse.cn';
@@ -79,6 +79,7 @@
         '芸芸平台登录时优先展示PhoneUA',
         '音乐页底栏随页签切换为「列表 / 搜索」',
         '播放列表顶部不再显示搜索框',
+        '未登录提示弹出后自动展开音乐账号抽屉',
         '【新增】',
         '迷你播放条',
         '音乐搜索页：为你推荐、热播榜、最新榜与分类歌单',
@@ -10966,6 +10967,10 @@
       probe.then(function (result) {
         if (result.known && !result.logged) {
           show('没有检测到' + label + '登录状态，先到「音乐账号」登录再播放');
+          // 提示后自动展开登录平台抽屉，用户可直接点对应平台去登录
+          setTimeout(function () {
+            try { openOnlineAccountSheet(); } catch (error3) {}
+          }, 420);
         } else {
           show('这首歌暂时取不到播放地址' + (detail ? '（' + detail + '）' : '') + '，可更换歌单里的其他版本或稍后重试');
         }

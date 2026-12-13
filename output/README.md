@@ -29,6 +29,7 @@ gitee.com/dingyiyun/Star-Pick
 - 芸芸平台登录时优先展示PhoneUA
 - 音乐页底栏随页签切换为「列表 / 搜索」
 - 播放列表顶部不再显示搜索框
+- 未登录提示弹出后自动展开音乐账号抽屉
 
 **【新增】**
 - 迷你播放条
@@ -50,7 +51,7 @@ gitee.com/dingyiyun/Star-Pick
 | 项目 | 信息 |
 | --- | --- |
 | 当前版本 | 1.4.0 |
-| versionCode | 334 |
+| versionCode | 336 |
 | 包名 | `com.xingshiqutu.wyyl` |
 | 最低系统 | Android 7.0（API 24） |
 | 目标系统 | Android 15（API 35） |
@@ -239,7 +240,7 @@ output/xingshiqutu-<versionName>.apk
 {
   "force": "0",
   "version": "1.1.7",
-  "versionCode": 334,
+  "versionCode": 336,
   "content": "星拾取图 1.1.7 更新\n首次引导最后一步新增底部抽屉上拉全屏演示。\n授权卡片所有状态均显示边缘流光。\n公告弹窗改用 notes 作为公告文本。",
   "url": "https://gitee.com/dingyiyun/Star-Pick/raw/master/xingshiqutu-1.1.7.apk",
   "size": 219103,
