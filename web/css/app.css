@@ -9670,3 +9670,9 @@ body.overlay-open .tab-hit-shield { display: none; }
 .ms-list-head-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
 .ms-list-head-copy strong { font-size: 16px; color: var(--ink); }
 .ms-list-head-copy small { font-size: 12px; color: var(--muted); }
+
+/* 歌词页全屏阅读：底部标签栏和右下角回到顶部按钮都收起来 */
+body.is-lyric-view .tabbar,
+body.is-lyric-view .scroll-jump {
+  display: none !important;
+}

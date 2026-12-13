@@ -2,7 +2,7 @@
   'use strict';
 
   const APP_VERSION = "1.4.1";
-  var APP_VERSION_CODE = 354;
+  var APP_VERSION_CODE = 355;
   var REMOTE_BASE = 'https://gitee.com/dingyiyun/Star-Pick/raw/master';
   var REPO_PAGE = 'https://gitee.com/dingyiyun/Star-Pick';
   var API_BASE = 'https://api.videoparse.cn';
@@ -65,6 +65,7 @@
         '搜索结果头部和在线歌单详情页加了「全部播放」，点一下把当前这批歌整批加进播放列表并从第一首开始播',
         '【修复】',
         '修好选繁体后界面在简体与繁体之间反复闪烁的问题',
+        '歌词页改成纯净全屏：底部标签栏和右下角回到顶部按钮不再压在上面，收起歌词后自动复原',
         '【优化】',
         '「宝贝回家」整张卡片都能点，用应用内置浏览器打开原始寻亲页面，右上角刷新仍只换一条信息',
         '【新增】',
@@ -9745,6 +9746,7 @@
     if (!view.el) return;
     view.el.remove();
     view.el = null;
+    document.body.classList.remove('is-lyric-view');
     // 从歌词页返回后先把底栏弹出来，停在播放页 6 秒后再自动沉回去
     musicTabbarRise();
     syncMusicTabbar(true);
@@ -10083,6 +10085,7 @@
       '<div class="lyric-view-lines"></div>' +
       '<button class="lyric-view-play" id="lyricViewPlay" type="button" aria-label="播放">' + icon('play', 'icon-solid') + '</button>';
     document.body.appendChild(el);
+    document.body.classList.add('is-lyric-view');
     var view = musicLyricView;
     view.el = el;
     view.key = '';
