@@ -24,6 +24,8 @@ gitee.com/dingyiyun/Star-Pick
 - 搜索栏重排：搜索按钮改为跟随主题配色的图标按钮，搜索平台与播放来源收进左侧一颗按钮，点开即可切换
 - 「其他配置」里可以直接粘贴配置内容导入播放来源，也可以继续从文件选择
 - 修复搜索平台与播放来源的选择重启后丢失的问题
+- 搜索页歌曲右侧新增加号，可把这首加到自己选的歌单
+- 搜索页支持弹性下拉刷新：松手过阈值重新拉取榜单与歌单，结果缓存到本地，当天首次进入自动刷一次
 
 星拾取图是一款面向 Android 的短视频解析工具。界面使用原生 HTML、CSS、JavaScript 编写，运行在 WebView 中；原生层负责网络请求、文件保存、悬浮窗、在线更新、网络环境检测等能力。
 
@@ -40,7 +42,7 @@ gitee.com/dingyiyun/Star-Pick
 | 项目 | 信息 |
 | --- | --- |
 | 当前版本 | 1.4.1 |
-| versionCode | 344 |
+| versionCode | 345 |
 | 包名 | `com.xingshiqutu.wyyl` |
 | 最低系统 | Android 7.0（API 24） |
 | 目标系统 | Android 15（API 35） |
@@ -229,7 +231,7 @@ output/xingshiqutu-<versionName>.apk
 {
   "force": "0",
   "version": "1.1.7",
-  "versionCode": 344,
+  "versionCode": 345,
   "content": "星拾取图 1.1.7 更新\n首次引导最后一步新增底部抽屉上拉全屏演示。\n授权卡片所有状态均显示边缘流光。\n公告弹窗改用 notes 作为公告文本。",
   "url": "https://gitee.com/dingyiyun/Star-Pick/raw/master/xingshiqutu-1.1.7.apk",
   "size": 219103,
