@@ -3456,7 +3456,14 @@ public class MainActivity extends Activity {
     public void downloadMedia(String id, String specJson) {
       io.execute(new Runnable() {
         @Override public void run() {
-          emit(id, saveMedia(id, specJson));
+          // 以前直接 emit(saveMedia(...))：一旦抛了未捕获的异常，线程静默死掉，
+          // 页面就永远停在「0% · 等待响应」。兜一层，出错也要回一个结果。
+          try {
+            emit(id, saveMedia(id, specJson));
+          } catch (Throwable error) {
+            String message = error.getMessage() == null ? "保存失败" : error.getMessage();
+            emit(id, fail(message));
+          }
         }
       });
     }
@@ -6461,6 +6468,13 @@ public class MainActivity extends Activity {
               lastDetailAt = now;
               progressDetail(jobId, Math.min(endPercent, percent), written, total, 1, "download", stage);
             }
+          } else {
+            // 没有 Content-Length 时也要报已下载量，别让进度条死在起点。
+            long nowUnknown = SystemClock.elapsedRealtime();
+            if (nowUnknown - lastDetailAt > 250) {
+              lastDetailAt = nowUnknown;
+              progressDetail(jobId, startPercent, written, 0, 1, "download", 0);
+            }
           }
         }
       } finally {
@@ -6757,6 +6771,14 @@ public class MainActivity extends Activity {
             lastDetailAt = now;
             int stage = (int) Math.min(100, written * 100 / total);
             progressDetail(jobId, percent, written, total, parallel ? PARALLEL_DOWNLOAD_THREADS : 1, parallel ? "save" : "download", stage);
+          }
+        } else if (report) {
+          // 服务器没给 Content-Length（B 站一类 CDN 会 chunked 返回），算不出百分比，
+          // 但已下载量要照常上报，否则页面只能停在「0% · 等待响应」。
+          long now = SystemClock.elapsedRealtime();
+          if (now - lastDetailAt > 250) {
+            lastDetailAt = now;
+            progressDetail(jobId, 0, written, 0, 1, "download", 0);
           }
         }
       }

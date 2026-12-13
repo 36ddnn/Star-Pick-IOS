@@ -11,10 +11,14 @@ gitee.com/dingyiyun/Star-Pick
 **【修复】**
 - 修复播放列表超过 40 首后重启会丢掉新加歌曲的问题，加满时会明确提示，不再静默丢歌
 - 修复删掉中间歌曲后再添加，新歌可能与已有歌曲行号重复、列表顺序抖动的问题
+- 修复部分 Android 11 老机型上用户协议弹窗被顶出屏幕、点不到「同意并继续」的问题
+- 修复打开抽屉时底部标签栏压住抽屉最后几行、吞掉底部点击并且会误触切页的问题
+- 保存视频时服务器不返回文件大小时也能看到已下载体积，下载异常不再一直停在 0%
 
 **【优化】**
 - 在线搜索的平台接口异常时显示「平台暂时不可用」，不再显示成「没有找到歌曲」
 - 平台选择处会标记当前不可用的平台，接口恢复后自动清除
+- 抽屉里有可切换的控件时（歌词模式、EQ 等），高度会重新测量，不再留空白或被切掉
 
 星拾取图是一款面向 Android 的短视频解析工具。界面使用原生 HTML、CSS、JavaScript 编写，运行在 WebView 中；原生层负责网络请求、文件保存、悬浮窗、在线更新、网络环境检测等能力。
 
@@ -31,7 +35,7 @@ gitee.com/dingyiyun/Star-Pick
 | 项目 | 信息 |
 | --- | --- |
 | 当前版本 | 1.4.1 |
-| versionCode | 339 |
+| versionCode | 340 |
 | 包名 | `com.xingshiqutu.wyyl` |
 | 最低系统 | Android 7.0（API 24） |
 | 目标系统 | Android 15（API 35） |
@@ -220,7 +224,7 @@ output/xingshiqutu-<versionName>.apk
 {
   "force": "0",
   "version": "1.1.7",
-  "versionCode": 339,
+  "versionCode": 340,
   "content": "星拾取图 1.1.7 更新\n首次引导最后一步新增底部抽屉上拉全屏演示。\n授权卡片所有状态均显示边缘流光。\n公告弹窗改用 notes 作为公告文本。",
   "url": "https://gitee.com/dingyiyun/Star-Pick/raw/master/xingshiqutu-1.1.7.apk",
   "size": 219103,

@@ -14,3 +14,4 @@ output/*.apk
 output/*.idsig
 tests/property/last-run.json
 *.log
+tests/perf/last-run.json
