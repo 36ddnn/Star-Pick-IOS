@@ -8,27 +8,14 @@ gitee.com/dingyiyun/Star-Pick
 浏览器状态下，点击[立即下载](https://gitee.com/dingyiyun/Star-Pick/raw/master/xingshiqutu-1.4.0.apk)
 
 1.4.0更新日志：
-**【修复】**
-- 修复歌词部分显示异常的bug
-- 修复内置浏览器某些场景下卡死bug
-- 修复切换页面时偶发弹窗bug
-- 修复在线音乐搜索结果经常无法播放bug
-- 修复数据包导出兼容Windows格式问题
-- 修复播放页面卡死后播放键失效的问题
-- 修复播放列表点击后无法正常播放问题
-- 修复歌词在线搜索问题
-- 修复K歌双槽推进问题
-
-**【安全兼容】**
-- 修复远程调试隐私暴露问题
-- 修复http注入泄露隐私问题
-
-**【更改】**
-- 芸芸平台登录时优先展示PhoneUA
-
 **【新增】**
-- 迷你播放条
-- 用户可以在Windows电脑使用星拾软件，目前还未发布，项目已建立
+- 音乐搜索页：顶部搜索栏、为你推荐、热播榜、最新榜、分类歌单
+- 音乐页底栏随页签切换：列表 / 搜索
+**【修复】**
+- 搜索页内容可正常滚动，QQ 歌单歌名不再乱码
+- 播放列表空态文案居中，开启互联网搜索后不再显示顶部搜索框
+**【更改】**
+- 底栏层级提到内容之上，上次停留在音乐页时重开直接进播放器
 
 星拾取图是一款面向 Android 的短视频解析工具。界面使用原生 HTML、CSS、JavaScript 编写，运行在 WebView 中；原生层负责网络请求、文件保存、悬浮窗、在线更新、网络环境检测等能力。
 
@@ -45,7 +32,7 @@ gitee.com/dingyiyun/Star-Pick
 | 项目 | 信息 |
 | --- | --- |
 | 当前版本 | 1.4.0 |
-| versionCode | 320 |
+| versionCode | 330 |
 | 包名 | `com.xingshiqutu.wyyl` |
 | 最低系统 | Android 7.0（API 24） |
 | 目标系统 | Android 15（API 35） |
@@ -234,7 +221,7 @@ output/xingshiqutu-<versionName>.apk
 {
   "force": "0",
   "version": "1.1.7",
-  "versionCode": 320,
+  "versionCode": 330,
   "content": "星拾取图 1.1.7 更新\n首次引导最后一步新增底部抽屉上拉全屏演示。\n授权卡片所有状态均显示边缘流光。\n公告弹窗改用 notes 作为公告文本。",
   "url": "https://gitee.com/dingyiyun/Star-Pick/raw/master/xingshiqutu-1.1.7.apk",
   "size": 219103,
