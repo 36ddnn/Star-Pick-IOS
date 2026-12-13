@@ -8,6 +8,9 @@ gitee.com/dingyiyun/Star-Pick
 浏览器状态下，点击[立即下载](https://gitee.com/dingyiyun/Star-Pick/raw/master/xingshiqutu-1.4.1.apk)
 
 1.4.1更新日志：
+**【优化】**
+- 「宝贝回家」整张卡片都能点，用应用内置浏览器打开原始寻亲页面，右上角刷新仍只换一条信息
+
 **【新增】**
 - 解析页底部加了「宝贝回家」公益寻亲版块，随机展示一条走失 / 寻亲信息，点右上角刷新换一条，点「查看原始信息」可跳原页
 - 该版块只在没有解析结果时出现，一旦出结果就整块让位；每次进解析页都重新在线获取，本机不保存任何记录
@@ -49,7 +52,7 @@ gitee.com/dingyiyun/Star-Pick
 | 项目 | 信息 |
 | --- | --- |
 | 当前版本 | 1.4.1 |
-| versionCode | 350 |
+| versionCode | 351 |
 | 包名 | `com.xingshiqutu.wyyl` |
 | 最低系统 | Android 7.0（API 24） |
 | 目标系统 | Android 15（API 35） |
@@ -238,7 +241,7 @@ output/xingshiqutu-<versionName>.apk
 {
   "force": "0",
   "version": "1.1.7",
-  "versionCode": 350,
+  "versionCode": 351,
   "content": "星拾取图 1.1.7 更新\n首次引导最后一步新增底部抽屉上拉全屏演示。\n授权卡片所有状态均显示边缘流光。\n公告弹窗改用 notes 作为公告文本。",
   "url": "https://gitee.com/dingyiyun/Star-Pick/raw/master/xingshiqutu-1.1.7.apk",
   "size": 219103,

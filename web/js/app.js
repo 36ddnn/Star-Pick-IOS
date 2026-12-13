@@ -2,7 +2,7 @@
   'use strict';
 
   const APP_VERSION = "1.4.1";
-  var APP_VERSION_CODE = 350;
+  var APP_VERSION_CODE = 351;
   var REMOTE_BASE = 'https://gitee.com/dingyiyun/Star-Pick/raw/master';
   var REPO_PAGE = 'https://gitee.com/dingyiyun/Star-Pick';
   var API_BASE = 'https://api.videoparse.cn';
@@ -60,6 +60,8 @@
     {
       version: '1.4.1',
       notes: [
+        '【优化】',
+        '「宝贝回家」整张卡片都能点，用应用内置浏览器打开原始寻亲页面，右上角刷新仍只换一条信息',
         '【新增】',
         '解析页底部加了「宝贝回家」公益寻亲版块，随机展示一条走失 / 寻亲信息，点右上角刷新换一条，点「查看原始信息」可跳原页',
         '该版块只在没有解析结果时出现，一旦出结果就整块让位；每次进解析页都重新在线获取，本机不保存任何记录',
@@ -88,6 +90,8 @@
     {
       version: '1.4.0',
       notes: [
+        '【优化】',
+        '「宝贝回家」整张卡片都能点，用应用内置浏览器打开原始寻亲页面，右上角刷新仍只换一条信息',
         '【新增】',
         '解析页底部加了「宝贝回家」公益寻亲版块，随机展示一条走失 / 寻亲信息，点右上角刷新换一条，点「查看原始信息」可跳原页',
         '该版块只在没有解析结果时出现，一旦出结果就整块让位；每次进解析页都重新在线获取，本机不保存任何记录',
@@ -121,6 +125,8 @@
     {
       version: '1.3.9',
       notes: [
+        '【优化】',
+        '「宝贝回家」整张卡片都能点，用应用内置浏览器打开原始寻亲页面，右上角刷新仍只换一条信息',
         '【新增】',
         '解析页底部加了「宝贝回家」公益寻亲版块，随机展示一条走失 / 寻亲信息，点右上角刷新换一条，点「查看原始信息」可跳原页',
         '该版块只在没有解析结果时出现，一旦出结果就整块让位；每次进解析页都重新在线获取，本机不保存任何记录',
@@ -155,6 +161,8 @@
     {
       version: '1.3.8',
       notes: [
+        '【优化】',
+        '「宝贝回家」整张卡片都能点，用应用内置浏览器打开原始寻亲页面，右上角刷新仍只换一条信息',
         '【新增】',
         '解析页底部加了「宝贝回家」公益寻亲版块，随机展示一条走失 / 寻亲信息，点右上角刷新换一条，点「查看原始信息」可跳原页',
         '该版块只在没有解析结果时出现，一旦出结果就整块让位；每次进解析页都重新在线获取，本机不保存任何记录',
@@ -173,6 +181,8 @@
     {
       version: '1.3.7',
       notes: [
+        '【优化】',
+        '「宝贝回家」整张卡片都能点，用应用内置浏览器打开原始寻亲页面，右上角刷新仍只换一条信息',
         '【新增】',
         '解析页底部加了「宝贝回家」公益寻亲版块，随机展示一条走失 / 寻亲信息，点右上角刷新换一条，点「查看原始信息」可跳原页',
         '该版块只在没有解析结果时出现，一旦出结果就整块让位；每次进解析页都重新在线获取，本机不保存任何记录',
@@ -183,6 +193,8 @@
     {
       version: '1.3.6',
       notes: [
+        '【优化】',
+        '「宝贝回家」整张卡片都能点，用应用内置浏览器打开原始寻亲页面，右上角刷新仍只换一条信息',
         '【新增】',
         '解析页底部加了「宝贝回家」公益寻亲版块，随机展示一条走失 / 寻亲信息，点右上角刷新换一条，点「查看原始信息」可跳原页',
         '该版块只在没有解析结果时出现，一旦出结果就整块让位；每次进解析页都重新在线获取，本机不保存任何记录',
@@ -198,6 +210,8 @@
     {
       version: '1.3.4',
       notes: [
+        '【优化】',
+        '「宝贝回家」整张卡片都能点，用应用内置浏览器打开原始寻亲页面，右上角刷新仍只换一条信息',
         '【新增】',
         '解析页底部加了「宝贝回家」公益寻亲版块，随机展示一条走失 / 寻亲信息，点右上角刷新换一条，点「查看原始信息」可跳原页',
         '该版块只在没有解析结果时出现，一旦出结果就整块让位；每次进解析页都重新在线获取，本机不保存任何记录',
@@ -225,6 +239,8 @@
     {
       version: '1.2.5',
       notes: [
+        '【优化】',
+        '「宝贝回家」整张卡片都能点，用应用内置浏览器打开原始寻亲页面，右上角刷新仍只换一条信息',
         '【新增】',
         '解析页底部加了「宝贝回家」公益寻亲版块，随机展示一条走失 / 寻亲信息，点右上角刷新换一条，点「查看原始信息」可跳原页',
         '该版块只在没有解析结果时出现，一旦出结果就整块让位；每次进解析页都重新在线获取，本机不保存任何记录',
@@ -21779,7 +21795,7 @@
     var sex = String(item.sex || '').trim();
     var born = bbhjYear(item.birth_date);
     var lostTime = String(item.lost_time || '').trim();
-    var place = String(item.lost_location || '').replace(/,+/g, ' ').replace(/\s+/g, ' ').trim();
+    var place = String(item.lost_location || '').replace(/\s*\/\s*/g, ' · ').replace(/,+/g, ' ').replace(/\s+/g, ' ').trim();
     var feature = String(item.feature || '').trim();
     if (/^(无|無|未知|暂无)$/u.test(feature)) feature = '';
     var code = String(item.record_no || '').trim();
@@ -21800,7 +21816,9 @@
     if (code) footLeft.push('编号 ' + code);
     if (category) footLeft.push(category);
 
+    var cardOpen = source ? ' data-bbhj-open role="button" tabindex="0" aria-label="用内置浏览器查看原始寻亲信息"' : '';
     panel.innerHTML = bbhjHeadHtml() +
+      '<div class="bbhj-card"' + cardOpen + '>' +
       '<div class="bbhj-body">' +
       (photo ? '<img class="bbhj-photo" src="' + esc(photo) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '') +
       '<div class="bbhj-main">' +
@@ -21809,9 +21827,9 @@
       (feature ? '<p class="bbhj-feature">' + esc(feature) + '</p>' : '') +
       '</div></div>' +
       '<div class="bbhj-foot"><span class="bbhj-code">' + esc(footLeft.join(' · ')) + '</span>' +
-      (source ? '<button class="bbhj-link" type="button" data-bbhj-open>查看原始信息' +
-        '<svg class="icon icon-14"><use href="#i-arrow"></use></svg></button>' : '') +
-      '</div>';
+      (source ? '<span class="bbhj-link">查看原始信息' +
+        '<svg class="icon icon-14"><use href="#i-arrow"></use></svg></span>' : '') +
+      '</div></div>';
     panel.hidden = false;
   }
 
@@ -21868,6 +21886,12 @@
       if (refresh) { bbhjLoad(); return; }
       if (event.target.closest('[data-bbhj-open]')) { openBbhjSource(bbhjSource); return; }
       if (event.target.closest('.bbhj-empty')) bbhjLoad();
+    });
+    panel.addEventListener('keydown', function (event) {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      if (!event.target.closest('[data-bbhj-open]')) return;
+      event.preventDefault();
+      openBbhjSource(bbhjSource);
     });
     if (window.MutationObserver && dom.resultArea) {
       var observer = new MutationObserver(function () { bbhjSync(); });
