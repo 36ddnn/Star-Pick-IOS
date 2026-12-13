@@ -2,7 +2,7 @@
   'use strict';
 
   const APP_VERSION = "1.4.1";
-  var APP_VERSION_CODE = 362;
+  var APP_VERSION_CODE = 363;
   var REMOTE_BASE = 'https://gitee.com/dingyiyun/Star-Pick/raw/master';
   var REPO_PAGE = 'https://gitee.com/dingyiyun/Star-Pick';
   var API_BASE = 'https://api.videoparse.cn';
@@ -22503,14 +22503,15 @@
   // ---------------- 网易云乐评：播放页顶部堆叠翻牌（每 10 秒一张） ----------------
   var NF_KEY = '511851-9212e5-aa4232-fed58f';
   var NF_URL = 'https://api.xiaotuo.net/comment';
-  var NF_ROTATE_MS = 10000;
+  var NF_MIN_GAP = 3000;
+  var NF_MAX_GAP = 12000;
   var NF_MAX_CARDS = 3;
   var NF_MUTE_MS = 60000;
   var nfHeart = 0;
   var nfBusy = false;
   var nfStack = null;
   var nfCards = [];
-  var nfLastPush = 0;
+  var nfNextAt = 0;
   var nfShown = false;
   var nfMuteUntil = 0;
 
@@ -22584,7 +22585,7 @@
   function nfDismiss() {
     nfMuteUntil = Date.now() + NF_MUTE_MS;
     nfClearStack();
-    nfLastPush = 0;
+    nfNextAt = 0;
   }
 
   function nfCardHtml(item) {
@@ -22668,21 +22669,25 @@
     });
   }
 
+  function nfNextGap() {
+    return NF_MIN_GAP + Math.round(Math.random() * (NF_MAX_GAP - NF_MIN_GAP));
+  }
+
   function nfHeartbeat() {
     if (!nfReady()) return;
     var now = Date.now();
     if (!nfRunning() || now < nfMuteUntil) {
       if (nfShown) nfClearStack();
-      nfLastPush = 0;
+      nfNextAt = 0;
       return;
     }
-    if (!nfLastPush) {
-      nfLastPush = now;
+    if (!nfNextAt) {
+      nfNextAt = now + nfNextGap();
       nfSpin();
       return;
     }
-    if (now - nfLastPush >= NF_ROTATE_MS) {
-      nfLastPush = now;
+    if (now >= nfNextAt) {
+      nfNextAt = now + nfNextGap();
       nfSpin();
     }
   }
@@ -22693,11 +22698,11 @@
     persist();
     if (next) {
       nfMuteUntil = 0;
-      nfLastPush = 0;
+      nfNextAt = 0;
       toast('网易云乐评已开启');
     } else {
       nfClearStack();
-      nfLastPush = 0;
+      nfNextAt = 0;
       toast('网易云乐评已关闭');
     }
   }
@@ -22708,7 +22713,7 @@
     document.addEventListener('visibilitychange', function () {
       if (document.hidden) {
         nfClearStack();
-        nfLastPush = 0;
+        nfNextAt = 0;
       }
     });
   }
