@@ -2,7 +2,7 @@
   'use strict';
 
   const APP_VERSION = "1.4.1";
-  var APP_VERSION_CODE = 340;
+  var APP_VERSION_CODE = 342;
   var REMOTE_BASE = 'https://gitee.com/dingyiyun/Star-Pick/raw/master';
   var REPO_PAGE = 'https://gitee.com/dingyiyun/Star-Pick';
   var API_BASE = 'https://api.videoparse.cn';
@@ -69,7 +69,8 @@
         '【优化】',
         '在线搜索的平台接口异常时显示「平台暂时不可用」，不再显示成「没有找到歌曲」',
         '平台选择处会标记当前不可用的平台，接口恢复后自动清除',
-        '抽屉里有可切换的控件时（歌词模式、EQ 等），高度会重新测量，不再留空白或被切掉'
+        '抽屉里有可切换的控件时（歌词模式、EQ 等），高度会重新测量，不再留空白或被切掉',
+        '修复部分在线平台歌名 / 歌手里出现「\\u0026」这类转义字面量、直接显示成怪字符的问题'
       ]
     },
     {
@@ -10854,6 +10855,13 @@
 
   function onlineCleanText(value) {
     return String(value == null ? '' : value)
+      // 有的接口把文本二次转义过，会直接把 \u0026、\u4e00 这种字面量返回来（还可能带两层反斜杠），
+      // 不解码的话歌名/歌手里会原样显示出「周杰伦\u0026五月天」。
+      .replace(/\\+u([0-9a-fA-F]{4})/g, function (match, hex) {
+        return String.fromCharCode(parseInt(hex, 16));
+      })
+      .replace(/\\+\//g, '/')
+      .replace(/\\+(["'])/g, '$1')
       .replace(/<[^>]*>/g, ' ')
       .replace(/&nbsp;/gi, ' ')
       .replace(/&amp;/gi, '&')

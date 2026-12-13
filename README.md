@@ -19,6 +19,7 @@ gitee.com/dingyiyun/Star-Pick
 - 在线搜索的平台接口异常时显示「平台暂时不可用」，不再显示成「没有找到歌曲」
 - 平台选择处会标记当前不可用的平台，接口恢复后自动清除
 - 抽屉里有可切换的控件时（歌词模式、EQ 等），高度会重新测量，不再留空白或被切掉
+- 修复部分在线平台歌名 / 歌手里出现「\\u0026」这类转义字面量、直接显示成怪字符的问题
 
 星拾取图是一款面向 Android 的短视频解析工具。界面使用原生 HTML、CSS、JavaScript 编写，运行在 WebView 中；原生层负责网络请求、文件保存、悬浮窗、在线更新、网络环境检测等能力。
 
@@ -35,7 +36,7 @@ gitee.com/dingyiyun/Star-Pick
 | 项目 | 信息 |
 | --- | --- |
 | 当前版本 | 1.4.1 |
-| versionCode | 340 |
+| versionCode | 342 |
 | 包名 | `com.xingshiqutu.wyyl` |
 | 最低系统 | Android 7.0（API 24） |
 | 目标系统 | Android 15（API 35） |
@@ -224,7 +225,7 @@ output/xingshiqutu-<versionName>.apk
 {
   "force": "0",
   "version": "1.1.7",
-  "versionCode": 340,
+  "versionCode": 342,
   "content": "星拾取图 1.1.7 更新\n首次引导最后一步新增底部抽屉上拉全屏演示。\n授权卡片所有状态均显示边缘流光。\n公告弹窗改用 notes 作为公告文本。",
   "url": "https://gitee.com/dingyiyun/Star-Pick/raw/master/xingshiqutu-1.1.7.apk",
   "size": 219103,
