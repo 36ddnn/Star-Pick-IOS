@@ -2,7 +2,7 @@
   'use strict';
 
   const APP_VERSION = "1.4.1";
-  var APP_VERSION_CODE = 338;
+  var APP_VERSION_CODE = 339;
   var REMOTE_BASE = 'https://gitee.com/dingyiyun/Star-Pick/raw/master';
   var REPO_PAGE = 'https://gitee.com/dingyiyun/Star-Pick';
   var API_BASE = 'https://api.videoparse.cn';
@@ -3379,6 +3379,18 @@
 
   // ---------------- modals ----------------
 
+  // 抽屉 / 弹窗打开时把底部标签栏让开：底栏的 z-index 是 9999，会盖住抽屉最后几行，
+  // 透明的 .tab-hit-shield（9998）还会把抽屉底部的点击吞掉，所以打开时统一把这两层收起来。
+  var overlayDepth = 0;
+  function overlayShieldPush() {
+    overlayDepth += 1;
+    document.body.classList.add('overlay-open');
+  }
+  function overlayShieldPop() {
+    overlayDepth = Math.max(0, overlayDepth - 1);
+    if (!overlayDepth) document.body.classList.remove('overlay-open');
+  }
+
   function createModal(options) {
     var opts = options || {};
     var stopSubtitle = null;
@@ -3443,6 +3455,7 @@
     function close() {
       if (isClosed) return;
       isClosed = true;
+      overlayShieldPop();
       if (stopSubtitle) {
         stopSubtitle();
         stopSubtitle = null;
@@ -3459,6 +3472,7 @@
     layer.appendChild(scrim);
     layer.appendChild(box);
     dom.modalRoot.appendChild(layer);
+    overlayShieldPush();
     return { layer: layer, box: box, body: body, footer: footer, close: close, closed: closed };
   }
 
@@ -3593,6 +3607,8 @@
     var upSwipes = 0;
     var bodyDrag = null;
     var userMoved = false;
+    var fitObserver = null;
+    var fitTimer = 0;
 
     function setOffset(value, transition) {
       offset = clamp(value, 0, height);
@@ -3604,6 +3620,8 @@
     function close(immediate) {
       if (closed) return;
       closed = true;
+      overlayShieldPop();
+      if (fitObserver) { try { fitObserver.disconnect(); } catch (error) { } fitObserver = null; }
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointermove', onBodyMove);
       window.removeEventListener('pointerup', onUp);
@@ -3754,7 +3772,29 @@
       setOffset(target, false);
     }
 
-    return { sheet: sheet, body: body, close: close, relayout: relayout, height: height, halfOffset: halfOffset };
+    // 抽屉里出现 / 收起可隐藏控件（例如播放页歌词设置换模式、EQ 开关）时内容高度会变，
+    // 只在打开瞬间量一次就会出现「下方空一大块」或「内容被切掉」，这里统一重量。
+    function scheduleFit() {
+      if (closed) return;
+      clearTimeout(fitTimer);
+      fitTimer = setTimeout(function () {
+        fitTimer = 0;
+        if (closed || dragging) return;
+        relayout();
+      }, 120);
+    }
+
+    if (window.MutationObserver) {
+      try {
+        fitObserver = new MutationObserver(scheduleFit);
+        fitObserver.observe(body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style', 'hidden'] });
+        // 底栏出现 / 收起会改变抽屉底部的留白，也要重量一次
+        fitObserver.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+      } catch (error) { fitObserver = null; }
+    }
+
+    overlayShieldPush();
+    return { sheet: sheet, body: body, close: close, relayout: relayout, fit: relayout, height: height, halfOffset: halfOffset };
   }
 
   // ---------------- music player ----------------

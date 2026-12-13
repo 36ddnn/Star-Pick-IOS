@@ -9544,3 +9544,32 @@ body.music-landscape .mp-land:not(.is-rotated) { padding-left: 48px; box-sizing:
 .ms-opt-row{min-height:52px;display:flex;align-items:center;justify-content:space-between;padding:0 4px;font-size:15px;color:var(--ink);text-align:left;background:none}
 .ms-opt-row.is-on{color:var(--accent);font-weight:700}
 .ms-opt-row.is-on::after{content:'✓';font-size:15px}
+
+/* ---------------- 抽屉 / 弹窗与底部标签栏的层级适配（2026-12-13） ----------------
+   底栏 .tabbar 的 z-index 是 9999、透明 .tab-hit-shield 是 9998，都压在 .sheet-root(140) 之上：
+   抽屉打开时最后几行会被底栏盖住，抽屉底部的点击也会被 shield 吞掉，甚至误触底栏直接切页签。
+   所以抽屉 / 弹窗一打开就把这两层整体让开，抽屉自己改用安全区内边距，不再预留底栏高度。 */
+body.overlay-open .tabbar {
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, calc(100% + 32px));
+}
+body.overlay-open .tab-hit-shield { display: none; }
+
+/* 抽屉打开时底栏已经让开，底部只需要安全区，别留一块空的 */
+.sheet-body { padding-bottom: calc(24px + var(--safe-bottom)); }
+.sheet-footer { padding-bottom: calc(16px + var(--safe-bottom)); }
+
+/* 高度自适应类抽屉（更多 / 音效 / EQ）：内容不能钻到底部、多了要能在抽屉里滚动 */
+.sheet.more-sheet .sheet-body,
+.sheet.eq-sheet .sheet-body,
+.sheet.effect-sheet .sheet-body {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-bottom: calc(16px + var(--safe-bottom));
+}
+.sheet.more-sheet .sheet-footer,
+.sheet.eq-sheet .sheet-footer,
+.sheet.effect-sheet .sheet-footer { flex: 0 0 auto; padding-bottom: calc(16px + var(--safe-bottom)); }
