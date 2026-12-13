@@ -2,7 +2,7 @@
   'use strict';
 
   const APP_VERSION = "1.4.1";
-  var APP_VERSION_CODE = 355;
+  var APP_VERSION_CODE = 356;
   var REMOTE_BASE = 'https://gitee.com/dingyiyun/Star-Pick/raw/master';
   var REPO_PAGE = 'https://gitee.com/dingyiyun/Star-Pick';
   var API_BASE = 'https://api.videoparse.cn';
@@ -66,6 +66,7 @@
         '【修复】',
         '修好选繁体后界面在简体与繁体之间反复闪烁的问题',
         '歌词页改成纯净全屏：底部标签栏和右下角回到顶部按钮不再压在上面，收起歌词后自动复原',
+        '网易云乐评卡片换成深色底白字，单张停留时间改成 30 秒',
         '【优化】',
         '「宝贝回家」整张卡片都能点，用应用内置浏览器打开原始寻亲页面，右上角刷新仍只换一条信息',
         '【新增】',
@@ -10209,6 +10210,11 @@
       onClose: function () {
         musicView.playlist = null;
         playlistSelectReset();
+        // 关掉播放列表后回到播放页，底栏高亮与「播放页可见」判断都靠这个状态
+        if (state.tab === 'music') {
+          state.musicPane = 'player';
+          syncMusicTabLabels();
+        }
       }
     });
   }
@@ -22043,7 +22049,7 @@
   var NF_URL = 'https://api.xiaotuo.net/comment';
   var NF_MIN_GAP = 45000;
   var NF_MAX_GAP = 300000;
-  var NF_SHOW_MS = 5000;
+  var NF_SHOW_MS = 30000;
   var nfTimer = 0;
   var nfHideTimer = 0;
   var nfBusy = false;
@@ -22060,7 +22066,6 @@
 
   function nfPlayerVisible() {
     if (state.tab !== 'music') return false;
-    if (state.musicPane !== 'player') return false;
     if (!document.body.classList.contains('music-mode')) return false;
     var view = musicView;
     if (!view || !view.page) return false;
@@ -22145,7 +22150,12 @@
     nfNode = node;
     node.addEventListener('click', function () { nfClearNode(); });
     try {
-      if (typeof langApplyTree === 'function') langApplyTree(node);
+      if (typeof langApplyTree === 'function') {
+        langApplyTree(node);
+        setTimeout(function () {
+          try { langApplyTree(node); } catch (error) { }
+        }, 0);
+      }
     } catch (error) { }
     setTimeout(function () {
       if (nfNode === node) node.classList.add('is-show');

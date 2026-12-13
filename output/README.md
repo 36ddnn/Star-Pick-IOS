@@ -15,6 +15,7 @@ gitee.com/dingyiyun/Star-Pick
 **【修复】**
 - 修好选繁体后界面在简体与繁体之间反复闪烁的问题
 - 歌词页改成纯净全屏：底部标签栏和右下角回到顶部按钮不再压在上面，收起歌词后自动复原
+- 网易云乐评卡片换成深色底白字，单张停留时间改成 30 秒
 
 **【优化】**
 - 「宝贝回家」整张卡片都能点，用应用内置浏览器打开原始寻亲页面，右上角刷新仍只换一条信息
@@ -60,7 +61,7 @@ gitee.com/dingyiyun/Star-Pick
 | 项目 | 信息 |
 | --- | --- |
 | 当前版本 | 1.4.1 |
-| versionCode | 355 |
+| versionCode | 356 |
 | 包名 | `com.xingshiqutu.wyyl` |
 | 最低系统 | Android 7.0（API 24） |
 | 目标系统 | Android 15（API 35） |
@@ -249,7 +250,7 @@ output/xingshiqutu-<versionName>.apk
 {
   "force": "0",
   "version": "1.1.7",
-  "versionCode": 355,
+  "versionCode": 356,
   "content": "星拾取图 1.1.7 更新\n首次引导最后一步新增底部抽屉上拉全屏演示。\n授权卡片所有状态均显示边缘流光。\n公告弹窗改用 notes 作为公告文本。",
   "url": "https://gitee.com/dingyiyun/Star-Pick/raw/master/xingshiqutu-1.1.7.apk",
   "size": 219103,

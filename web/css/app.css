@@ -9634,8 +9634,8 @@ body.overlay-open .tab-hit-shield { display: none; }
   z-index: 250;
   padding: 16px;
   border-radius: 16px;
-  background: var(--surface);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, .18);
+  background: #14171c;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, .34);
   opacity: 0;
   transform: translate3d(0, -10px, 0);
   transition: opacity .22s ease, transform .22s ease;
@@ -9647,13 +9647,13 @@ body.overlay-open .tab-hit-shield { display: none; }
   margin: 0;
   font-size: 15px;
   line-height: 1.62;
-  color: var(--ink);
+  color: #f7f8fa;
   display: -webkit-box;
   -webkit-line-clamp: 4;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
-.nf-meta { margin: 12px 0 0; font-size: 12px; color: var(--muted); }
+.nf-meta { margin: 12px 0 0; font-size: 12px; color: rgba(255, 255, 255, .62); }
 
 /* 「更多」抽屉行数变多后要能滚动，否则底部几行点不到 */
 .sheet.more-sheet .sheet-body {
