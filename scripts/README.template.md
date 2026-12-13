@@ -1,382 +1,184 @@
+<div align="center">
+
 # 星拾取图
 
-gitee.com/dingyiyun/Star-Pick 
-复制上方链接在浏览器打开。
+<img src="android/res/mipmap-xxxhdpi/ic_launcher.png" width="128" />
 
-当前版本：V.{版本号}
+![版本](https://img.shields.io/badge/版本-{版本号}-2f6bff?style=flat-square)
+![平台](https://img.shields.io/badge/Android-7.0%2B-3ddc84?style=flat-square)
+![体积](https://img.shields.io/badge/安装包-约%201.85%20MB-6b6f76?style=flat-square)
+![语言](https://img.shields.io/badge/Java%20%2B%20WebView-原生-b07219?style=flat-square)
 
-浏览器状态下，点击[立即下载](https://gitee.com/dingyiyun/Star-Pick/raw/master/xingshiqutu-{版本号}.apk)
+**短视频解析、字幕提取，外加一个能听歌的本地播放器**
 
-{版本号}更新日志：
-<content>
+[特性](#特性) · [快速开始](#快速开始) · [使用指南](#使用指南) · [项目结构](#项目结构) · [常见问题](#常见问题)
 
-星拾取图是一款面向 Android 的短视频解析工具。界面使用原生 HTML、CSS、JavaScript 编写，运行在 WebView 中；原生层负责网络请求、文件保存、悬浮窗、在线更新、网络环境检测等能力。
+</div>
 
-应用不依赖前端框架，也没有 Gradle 工程，使用 `aapt2 + javac + d8 + zipalign + apksigner` 直接构建 APK。
+---
 
-| 相关链接 | 地址 |
+点击下载：[最新发行版](https://gitee.com/dingyiyun/Star-Pick/raw/master/xingshiqutu-{版本号}.apk)
+
+## 这是什么
+
+一个装在安卓手机上的短视频解析工具，顺手把音乐也做了。
+
+贴一条短视频链接，出来的是去水印的视频、图集或者实况照片，可以逐项保存到相册；带字幕的视频还能开启「字幕解析」，把口播文案按句切好、一键复制。解析页底部留了一块公益位，滚动展示「宝贝回家」的寻亲信息。
+
+音乐是另一半：本地音频、在线搜索、播放列表与歌单、歌词滚动与 K 歌、封面样式、频谱、EQ、缓存与桌面歌词都在。播放页偶尔会飘出一张网易云热评卡片，纯当消遣。
+
+界面是原生壳 + WebView 承载的纯 HTML / CSS / JavaScript，没有框架、没有打包器，改完 `web/` 重新打一次 APK 就生效。
+
+## 特性
+
+-  **短视频解析** - 抖音、快手等常见分享链接，出视频、图集、实况，按项勾选保存
+-  **字幕解析** - 自己填 API Key，提取视频字幕文案，按句分段，支持一键复制与分段复制
+-  **宝贝回家** - 解析页底部的公益版块，随机一条走失 / 寻亲信息，整卡可点开原始寻亲页
+-  **在线音乐搜索** - 六个平台可切，一次出 30 首，「查看更多」接着翻，还能整批「全部播放」
+-  **本地播放器** - 播放列表、多歌单、最近播放、缓存上限，本地音频缺封面 / 歌词会自动补齐
+-  **歌词两种模式** - 滚动按当前句居中、行数可选；K 歌固定两行、逐字唱亮，另有桌面歌词
+-  **外观可调** - 液态玻璃等九套主题配色、明暗跟随系统、方形 / 圆形 / 全屏 / 黑胶四种封面
+-  **简体 / 繁体** - 设置里一键切换，界面文案与歌词一起换
+-  **在线更新** - 启动检查 `latest.json`，比版本号、校验体积与 SHA-256 后安装
+
+## 快速开始
+
+### 前置要求
+
+- Windows（构建脚本是 PowerShell）
+- JDK 17
+- Android SDK：Platform 35、Build-Tools 35.0.1（含 `aapt2`、`zipalign`、`d8`、`apksigner`）
+
+### 构建
+
+```powershell
+# 在仓库根目录执行，脚本会自动探测 SDK / JDK
+pwsh -NoProfile -ExecutionPolicy Bypass -File "scripts\build_apk.ps1"
+
+# 产物：
+#   output\xingshiqutu-{版本号}.apk      安装包本体
+```
+
+构建会把 `web/` 整个复制进 `android/assets/www` 再打包，所以改界面也必须重新构建，已安装的包不会自己变。
+
+### 发版
+
+```powershell
+# 1. 改 web/js/app.js 的 APP_VERSION_CODE 与 CHANGELOG，以及 latest.json
+# 2. 同步 README（两份内容一致）
+node scripts\make_readme.mjs
+
+# 3. 生成 output\发行版本\（APK + 更新日志，直接上传仓库）
+pwsh -NoProfile -ExecutionPolicy Bypass -File "scripts\build_release.ps1"
+```
+
+### 安装
+
+```bash
+adb install -r "output\xingshiqutu-{版本号}.apk"
+```
+
+或者把 APK 拷进手机点开安装，允许「安装未知来源应用」即可。
+
+## 使用指南
+
+1. **解析** - 首页贴链接，点「开始解析」；出结果后逐项勾选，点保存进相册（`DCIM/星拾取图`）。
+2. **字幕** - 解析卡片右上角的下拉切到「字幕解析」，填一次 API Key（本地保存），按钮会变成「提取字幕」。
+3. **保存页** - 列出已保存的作品，可打开、查看目录、删除。
+4. **音乐** - 底部「音乐」进入播放页；「列表」管歌单，「搜索」找歌，播放页「更多」里是封面、定时、频谱、歌词、桌面歌词等设置。
+5. **设置** - 主题外观、软件语言、解析设置、功能设置、授权与更新都在这里。
+
+## 权限说明
+
+| 权限 | 用途 |
 | --- | --- |
-| 软件仓库 | https://gitee.com/dingyiyun/Star-Pick |
-| 最新安装包 | https://gitee.com/dingyiyun/Star-Pick/tree/master |
-| 更新清单 | https://gitee.com/dingyiyun/Star-Pick/raw/master/latest.json |
+| 网络 / 网络状态 | 解析接口、在线音乐与在线更新 |
+| 读写存储 | 保存视频、图集到相册，导入本地音频与数据包 |
+| 悬浮窗 | 桌面歌词悬浮显示 |
+| 通知 | 后台播放与缓存进度提示 |
+| 前台服务（媒体播放） | 息屏继续放歌 |
+| 请求安装包 | 在线更新时安装新版本 |
+| 振动 / 音频设置 | 点击反馈与音量增益 |
 
-### 版本信息
+存储、悬浮窗、通知都会先弹系统授权框，拒绝时对应功能降级，不会崩。
 
-| 项目 | 信息 |
-| --- | --- |
-| 当前版本 | {版本号} |
-| versionCode | 18 |
-| 包名 | `com.xingshiqutu.wyyl` |
-| 最低系统 | Android 7.0（API 24） |
-| 目标系统 | Android 15（API 35） |
-| 安装包 | `https://gitee.com/dingyiyun/Star-Pick/raw/master/xingshiqutu-{版本号}.apk` |
-| 更新清单 | `output/latest.json` |
+## 技术栈
 
-## 功能
-
-### 解析与预览
-
-- 粘贴短视频分享链接，自动提取其中的纯链接
-- 支持标题、封面、视频、图集、实况等返回内容
-- 解析结果按“实况 → 视频 → 图片 → 封面”的顺序展示
-- 多图、多实况使用双列网格展示
-- 单个内容可直接复制直链；多图或多实况时按钮置灰
-- “全部内容”抽屉可查看完整返回信息，并逐项勾选保存
-- 解析接口不可用时给出明确提示，不会展示空白结果
-
-### 保存
-
-- 图片、视频保存到 `DCIM/星拾取图`
-- 实况内容会封装为相册可播放的动态照片
-- 支持自动识别手机厂商，也可手动切换实况保存协议：
-  - 自动识别
-  - Google 标准
-  - OPPO / realme / 一加
-  - 小米 / Redmi / POCO
-  - 三星
-  - vivo / iQOO
-  - 华为 / 荣耀
-- 保存成功后展示缩略图、文件名和完整路径
-- 本地保存默认展示最近 3 条，可进入“查看全部”按日期文件夹浏览
-
-### 授权与免费额度
-
-- 未授权用户每 7 天可免费解析 1 次
-- 授权有效期 7 天，7天内不限次数使用
-- 校验码固定 24 小时有效，24 小时内重复打开不会刷新
-- 授权剩余时间按剩余天数/小时/分钟显示不同颜色
-- 点击授权卡片可重置授权并重新激活
-
-### 使用体验
-
-- 首次使用提供聚光灯引导
-- 深色 / 浅色主题切换，状态栏和导航栏同步
-- 无网络、开启 VPN、代理或抓包环境时，无法使用
-
-### 悬浮窗
-
-- 在其他应用上显示 32dp 圆形悬浮球
-- 点击悬浮球打开快捷解析面板
-- 支持粘贴、解析、清空、保存、复制直链、查看全部内容
-- 面板跟随悬浮球位置，可拖动标题移动
-
-### 更新与公告
-
-- 下载后校验包名、版本号和签名，再调起系统安装
-
-## 安装
-
-1. 下载 `xingshiqutu-{版本号}.apk`
-2. 在手机上允许“安装未知应用”
-3. 安装后首次打开，按提示确认联网用途
-4. 需要保存内容时再授予存储权限，不会在启动时强制申请
-
-首次保存实况照片前，建议在“设置 → 解析设置 → 实况保存协议”中确认当前协议。默认“自动识别”会根据手机品牌选择。
+- **客户端**：Android 原生（Java），单 Activity + WebView，`MainActivity` 里集中了 iOS 风格的 JS 桥
+- **界面**：`web/` 下的纯 HTML / CSS / JavaScript，无框架、无构建
+- **音乐**：原生 `MediaPlayer` 为主，频谱、EQ、音效、歌词解析都在 Java 侧
+- **构建**：PowerShell 直接调用 SDK 工具链，不依赖 Gradle
 
 ## 项目结构
 
-```text
-xingshiqutu/
-├─ android/
-│  ├─ AndroidManifest.xml
-│  ├─ res/                         # 图标、颜色、字符串、自适应图标
-│  ├─ src/com/xingshiqutu/wyyl/
-│  │  ├─ MainActivity.java         # WebView、JS Bridge、下载保存、更新
-│  │  ├─ FloatingService.java      # 悬浮球与快捷解析面板
-│  │  ├─ MotionPhotoWriter.java    # 实况动态照片封装
-│  │  └─ UpdateFileProvider.java   # 更新安装文件 Provider
-│  └─ assets/www/                  # 构建时由 web/ 同步生成
-├─ web/
-│  ├─ index.html
-│  ├─ css/app.css
-│  ├─ js/app.js
-│  ├─ js/mock-native.js            # 仅浏览器测试使用，不打包
-│  ├─ __test.html                  # 仅浏览器测试使用，不打包
-│  └─ icons/
-├─ scripts/
-│  ├─ build_apk.ps1                # 出安装包
-│  ├─ build_release.ps1            # 出发行版本文件夹（APK + 更新日志）
-│  ├─ make_readme.mjs              # 同步两份 README
-│  └─ git_snapshot.ps1             # 本地提交
-├─ output/
-│  ├─ xingshiqutu-<版本>.apk        # 构建产出的安装包
-│  ├─ 发行版本/                      # 发行版本文件夹（直接上传仓库）
-│  │  ├─ xingshiqutu-<版本>.apk      # 安装包本体
-│  │  └─ 更新日志-<版本>.md           # 本版更新日志
-│  ├─ latest.json
-│  └─ README.md
-└─ .secrets/                       # 签名文件，禁止提交
+```
+xingshi/
+├── web/                          # 界面源码（改这里也要重建 APK）
+│   ├── index.html
+│   ├── css/app.css
+│   ├── js/app.js                 # 全部页面逻辑、CHANGELOG、版本号
+│   ├── js/mock-native.js         # 只在浏览器里跑页面用，不进正式包
+│   └── icons/
+├── android/
+│   ├── AndroidManifest.xml
+│   ├── src/com/xingshiqutu/wyyl/ # MainActivity（桥与权限）、BrowserActivity 等
+│   ├── res/                      # 图标、字符串
+│   └── assets/www/               # 构建时由 web/ 复制进来
+├── scripts/
+│   ├── build_apk.ps1             # 出安装包
+│   ├── build_release.ps1         # 出 output\发行版本\（APK + 更新日志）
+│   ├── make_readme.mjs           # 生成两份 README
+│   └── git_snapshot.ps1          # 本地提交
+├── output/                       # 每次发版的交付物
+│   ├── xingshiqutu-{版本号}.apk
+│   ├── 发行版本/                  # 直接上传仓库
+│   │   ├── xingshiqutu-{版本号}.apk
+│   │   └── 更新日志-{版本号}.md
+│   ├── latest.json
+│   └── README.md
+├── latest.json                   # 版本与下载信息
+├── AGENTS.md                     # 本仓库的执行准则
+└── 交接说明.md                    # 每轮工作的交接记录
 ```
 
-## 构建
+## 本版更新
 
-### 环境
-
-- Windows PowerShell 5.1 或更高版本
-- JDK 17
-- Android SDK Platform 35
-- Android SDK Build-Tools 35.0.1（需要 `aapt2`、`zipalign`、`d8`、`apksigner`）
-
-脚本会按以下顺序查找 SDK 和 JDK：
-
-1. 命令行参数 `-AndroidSdk`、`-JavaHome`
-2. 环境变量 `ANDROID_HOME`、`ANDROID_SDK_ROOT`、`JAVA_HOME`
-3. 项目父目录下的 `.android-sdk`、`.jdks/jdk-17.0.20.1+1`
-
-### 构建命令
-
-在项目根目录执行：
-
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\build_apk.ps1
-```
-
-指定 SDK 和 JDK：
-
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\build_apk.ps1 `
-  -AndroidSdk "D:\Android\Sdk" `
-  -JavaHome "C:\Program Files\Java\jdk-17"
-```
-
-只构建未签名包：
-
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\build_apk.ps1 -Unsigned
-```
-
-默认输出：
-
-```text
-output/xingshiqutu-<versionName>.apk
-```
-
-脚本会自动完成：
-
-- 同步 `web/` 到 `android/assets/www`
-- 编译资源并生成 `R.java`
-- 编译 Java、生成 `classes.dex`
-- 校验 assets 条目和路径
-- zipalign 4 字节对齐
-- v1 + v2 + v3 签名
-- 校验签名、`resources.arsc` 和 assets 完整性
-
-### 版本号规则
-
-小功能更新递增补丁号，重要更新递增次版本号：
-
-```text
-1.0.1 → 1.0.2   小功能/修复
-1.0.1 → 1.1.0   重要更新
-1.1.7 → 1.1.8   当前版本之后的小更新
-```
-
-发版时必须同步修改：
-
-- `android/AndroidManifest.xml` 的 `versionCode`、`versionName`
-- `web/js/app.js` 的 `APP_VERSION`、`APP_VERSION_CODE`
-- `web/js/app.js` 的 `CHANGELOG` 顶部记录
-
-构建脚本会校验 `AndroidManifest.xml` 与 `app.js` 的版本名是否一致，不一致会直接终止构建。
-
-### 签名
-
-签名文件默认位于：
-
-```text
-.secrets/xingshi-release.jks
-.secrets/keystore.pass
-```
-
-签名文件不包含在仓库中，也不应该提交。更新包必须使用同一签名证书，否则已安装用户无法覆盖安装。
-
-## 远程配置
-
-### latest.json
-
-在线更新清单放在 Gitee 仓库根目录，例如：
-
-```json
-{
-  "force": "0",
-  "version": "1.1.7",
-  "versionCode": 18,
-  "content": "星拾取图 1.1.7 更新\n首次引导最后一步新增底部抽屉上拉全屏演示。\n授权卡片所有状态均显示边缘流光。\n公告弹窗改用 notes 作为公告文本。",
-  "url": "https://gitee.com/dingyiyun/Star-Pick/raw/master/xingshiqutu-1.1.7.apk",
-  "size": 219103,
-  "sha256": "1505f5cba818d84c7b4920273eacbca8d05a0711a89937a3756ef01069b759a7",
-  "publishedAt": "2026-11-29"
-}
-```
-
-字段说明：
-
-| 字段 | 说明 |
-| --- | --- |
-| `force` | `"1"` 为强制更新，其他值为普通更新 |
-| `version` | 展示版本号 |
-| `versionCode` | 用于判断是否比已安装版本新 |
-| `content` | 更新说明，支持 `\n` 换行 |
-| `url` | APK 直链，必须使用 HTTPS |
-| `size` | APK 字节数 |
-| `sha256` | APK SHA-256，小写十六进制 |
-| `publishedAt` | 发布日期 |
-
-`url` 建议使用 ASCII 文件名，例如 `xingshiqutu-1.1.51.apk`。仓库中同时保留中文名副本没有问题，但清单里应指向实际上传的文件名。
-
-### ad.json
-
-公告配置同样放在仓库根目录：
-
-```json
-{
-  "Switch": 1,
-  "Title": "使用提示",
-  "notes": "这是一条公告正文。\n可以包含多行内容。",
-  "Picture": "",
-  "Link": ""
-}
-```
-
-| 字段 | 说明 |
-| --- | --- |
-| `Switch` | `1` 显示公告，`0` 或其他值不显示 |
-| `Title` | 公告标题，缺省为“公告” |
-| `notes` | 公告正文，优先读取；为空时兼容读取 `Content` |
-| `Picture` | 图片直链或图片地址；为 `1` 或空字符串时不显示 |
-| `Link` | “查看详情”按钮链接，必须是 HTTPS |
-
-`notes` 可以是字符串，也可以是字符串数组，数组会按行拼接。
-
-## 技术说明
-
-### WebView
-
-- 页面通过自定义源 `https://appassets.local` 加载
-- `shouldInterceptRequest` 从 `assets/www` 返回页面、样式、脚本和图标
-- 禁止访问本地 `file://` 和任意 `content://`
-- 禁止混合内容和远程调试
-- 页面缩放锁定为 100%，全页面禁用缩放
-
-### JS Bridge
-
-原生对象名为 `XingshiNative`，包含同步方法和异步方法。异步方法通过回调返回：
-
-```javascript
-window.__nativeResult(id, payload);
-window.__nativeProgress(id, percent);
-```
-
-主要能力：
-
-- `getEnv` / `getAppInfo`
-- `getData` / `saveData`
-- `httpRequest`
-- `downloadMedia`
-- `getNetworkTime`
-- `copyText` / `copyTextAsync`
-- `setFloating`
-- `downloadUpdate` / `installUpdate`
-- `openFile` / `openDirectory`
-- `finishApp`
-
-### 网络检测
-
-原生层会检测：
-
-- 当前网络是否可用
-- 是否存在 VPN 网络
-- 是否配置了系统代理或 JVM 代理
-
-检测到无网络、VPN 或代理时，WebView 只展示离线提示页，不加载主页面。网络恢复后可点击“重新检测”。
-
-### 数据位置
-
-| 数据 | 位置 |
-| --- | --- |
-| 应用设置、授权、记录、保存列表 | 应用私有目录 `filesDir/xingshi-data.json` |
-| 免费额度标记 | 手机存储根目录 `.xingshiqutu/free.json` |
-| 保存的图片/视频 | `DCIM/星拾取图` |
-| 更新包 | 应用缓存目录 `cacheDir/updates` |
-
-免费额度标记放在根目录是为了避免用户清除应用数据后重复领取；授权和业务数据仍以应用私有目录为准。
-
-### 权限
-
-应用按需申请，不会在首次启动时一次性申请全部权限：
-
-- `INTERNET`、`ACCESS_NETWORK_STATE`：联网解析、公告和更新
-- `WRITE_EXTERNAL_STORAGE` / `MANAGE_EXTERNAL_STORAGE`：保存到 `DCIM/星拾取图` 及写入根目录免费标记
-- `SYSTEM_ALERT_WINDOW`：悬浮窗
-- `REQUEST_INSTALL_PACKAGES`：安装更新
-- `POST_NOTIFICATIONS`：悬浮窗前台服务通知
-- `FOREGROUND_SERVICE`、`FOREGROUND_SERVICE_SPECIAL_USE`：悬浮窗服务
-
-## 发布流程
-
-1. 修改版本号和更新日志
-2. 构建 APK
-3. 将 `output/xingshiqutu-{版本号}.apk` 上传到 Gitee 仓库根目录
-4. 计算新 APK 的 `size` 和 `sha256`
-5. 更新 `latest.json` 并上传
-6. 安装旧版本，确认能检测更新并下载安装
-
-可以直接使用 PowerShell 计算：
-
-```powershell
-$apk = "output\xingshiqutu-{版本号}.apk"
-Get-Item $apk | Select-Object Length
-Get-FileHash $apk -Algorithm SHA256
-```
+<content>
 
 ## 常见问题
 
-### 启动后提示无法连接网络
+**Q：解析失败怎么办？**
+A：先确认链接是不是完整的分享链接；接口偶发超时会提示「解析失败」，点「重新尝试」再来一次通常就好。
 
-检查手机是否联网，并关闭 VPN、代理和抓包工具。网络恢复后点击“重新检测”。
+**Q：字幕解析一直提示要填 Key？**
+A：这个接口是付费的，需要自己的 API Key。填一次会存在本地，切回「默认模式」不影响普通解析。
 
-### 解析失败
+**Q：保存的视频在哪？**
+A：相册的 `DCIM/星拾取图` 目录，也可以在「保存」页直接打开或查看目录。
 
-解析依赖第三方接口，可能出现点数不足、接口维护或链接不支持。应用会在点数小于等于 1 时自动重新注册接口账号；如果仍失败，稍后再试。
+**Q：在线音乐搜不到 / 放不了？**
+A：先看播放来源选的是「音乐平台」还是导入的配置；平台接口异常时会标「平台暂时不可用」，换个平台或等一会儿再试。
 
-### 实况保存后不会动
+**Q：需要 root 吗？**
+A：不需要。所有文件都在应用私有目录与相册目录里。
 
-不同厂商相册对动态照片的识别规则不同。进入“设置 → 解析设置 → 实况保存协议”，切换到对应品牌后重新保存。
+## 反馈与联系
 
-### 检测不到更新
+用着别扭、或者想要什么功能，欢迎在仓库提 Issue，或从设置页的「关注公众号」找到我。
 
-确认 `latest.json` 已上传、`versionCode` 大于已安装版本，并且 APK 直链可以访问。Gitee 原始文件地址应使用：
+- 提交 [Issue](../../issues)
+- 星拾 Windows 端：[star-pick-pc](https://gitee.com/dingyiyun/star-pick-pc)
 
-```text
-https://gitee.com/dingyiyun/Star-Pick/raw/master/latest.json
-```
+## 许可证
 
-### 更新安装失败
+本项目未附带开源许可证，默认保留所有权利。个人学习与自用无限制；如需商用、二次分发或集成进你自己的产品，请先联系作者取得授权。
 
-更新包必须与已安装应用使用同一签名证书，包名也必须一致。不同签名的包无法覆盖安装。
+---
 
-## 说明
+<div align="center">
 
-- 本项目用于学习与交流，仓库未附带开源许可证；如需分发或商用，请先获得作者许可。
-- 解析内容版权归原作者所有。请勿将本工具用于侵犯版权、批量搬运或其他违法用途。
-- 第三方解析接口的可用性、稳定性和计费规则由服务提供方决定，本项目不对此作出保证。
+如果这个项目对你有帮助，欢迎点个 ⭐ Star
+
+Made with ♥ by 无忧易连
+
+</div>
