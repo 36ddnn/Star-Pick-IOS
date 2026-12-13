@@ -9519,3 +9519,16 @@ body.music-landscape .mp-land:not(.is-rotated) { padding-left: 48px; box-sizing:
 
 .snackbar,body.has-tabbar .snackbar{bottom:calc(var(--tabbar-space) + 12px)}
 .toast{max-width:calc(100% - 32px)}
+
+/* 音乐搜索：平台与播放来源选择 */
+.ms-opts{display:flex;gap:8px;padding:8px 16px 0;flex-wrap:wrap}
+.ms-opt{height:36px;padding:0 12px;border-radius:18px;background:var(--soft);color:var(--ink);font-size:13px;font-weight:600}
+.ms-opt:active{background:var(--soft-2)}
+.ms-results{padding:8px 16px 0}
+.ms-results[hidden]{display:none}
+.ms-results-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:12px 0 4px;color:var(--muted);font-size:13px}
+.ms-results-head strong{color:var(--ink);font-size:15px;font-weight:700}
+.ms-opt-sheet{display:flex;flex-direction:column}
+.ms-opt-row{min-height:52px;display:flex;align-items:center;justify-content:space-between;padding:0 4px;font-size:15px;color:var(--ink);text-align:left;background:none}
+.ms-opt-row.is-on{color:var(--accent);font-weight:700}
+.ms-opt-row.is-on::after{content:'✓';font-size:15px}

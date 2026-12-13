@@ -2,7 +2,7 @@
   'use strict';
 
   const APP_VERSION = "1.4.0";
-  var APP_VERSION_CODE = 336;
+  var APP_VERSION_CODE = 337;
   var REMOTE_BASE = 'https://gitee.com/dingyiyun/Star-Pick/raw/master';
   var REPO_PAGE = 'https://gitee.com/dingyiyun/Star-Pick';
   var API_BASE = 'https://api.videoparse.cn';
@@ -412,6 +412,8 @@
         onlineSearch: false,
         onlineSearchAgreedAt: 0,
         onlineChannel: '',
+        msPlatform: 'tx',
+        msSource: 'platform',
         onlineSourceKey: '',
         playQuality: 'auto',
         soundEffect: 'off',
@@ -9855,7 +9857,7 @@
   }
 
   function msSongHtml(song, index) {
-    return '<button class="ms-song" type="button" data-ms-song="' + esc(song.id) + '" data-ms-title="' + esc(song.name) + '" data-ms-singer="' + esc(song.singer) + '">' +
+    return '<button class="ms-song" type="button" data-ms-platform="' + esc(song.platform || 'tx') + '" data-ms-song="' + esc(song.id) + '" data-ms-title="' + esc(song.name) + '" data-ms-singer="' + esc(song.singer) + '">' +
       '<span class="ms-song-rank">' + (index + 1) + '</span>' +
       '<span class="ms-song-copy"><strong>' + esc(song.name) + '</strong><small>' + esc(song.singer) + '</small></span>' +
       '<span class="ms-song-play">' + icon('play', 'icon-14') + '</span></button>';
@@ -9927,6 +9929,27 @@
     return '<section class="ms-sec"><header class="ms-sec-head"><h3>' + esc(title) + '</h3>' + (extra || '') + '</header>' + inner + '</section>';
   }
 
+  function msPlatformPref() {
+    var key = musicSettings().msPlatform;
+    for (var i = 0; i < ONLINE_PLATFORMS.length; i += 1) if (ONLINE_PLATFORMS[i].key === key) return key;
+    return 'tx';
+  }
+
+  function msSourcePref() { return musicSettings().msSource === 'config' ? 'config' : 'platform'; }
+
+  function msOptionLabel(kind) {
+    if (kind === 'source') return msSourcePref() === 'config' ? '其他配置' : '音乐平台';
+    return onlinePlatformLabel(msPlatformPref()) || '球球';
+  }
+
+  function msRefreshOptionButtons(root) {
+    if (!root) return;
+    var pf = root.querySelector('[data-ms-platform]');
+    var src = root.querySelector('[data-ms-source]');
+    if (pf) pf.textContent = '平台：' + msOptionLabel('platform');
+    if (src) src.textContent = '来源：' + msOptionLabel('source');
+  }
+
   function msPageHtml() {
     var chips = MS_CATS.map(function (cat) {
       return '<button class="ms-chip' + (cat.id === msView.cat ? ' is-on' : '') + '" type="button" data-ms-cat="' + cat.id + '">' + esc(cat.name) + '</button>';
@@ -9936,10 +9959,37 @@
         '<input id="msSearchInput" type="search" placeholder="搜索歌曲、歌手" autocomplete="off" enterkeyhint="search" aria-label="搜索歌曲、歌手">' +
         '<button class="ms-search-go" type="button" data-ms-go>搜索</button>' +
       '</div>' +
+      '<div class="ms-opts">' +
+        '<button class="ms-opt" type="button" data-ms-platform>平台：' + esc(msOptionLabel('platform')) + '</button>' +
+        '<button class="ms-opt" type="button" data-ms-source>来源：' + esc(msOptionLabel('source')) + '</button>' +
+      '</div>' +
+      '<div class="ms-results" id="msResults" hidden></div>' +
       msSectionHtml('为你推荐', '<div class="ms-cards" id="msRec">' + msLoadingHtml() + '</div>') +
       msSectionHtml('热播榜', '<div class="ms-ranks" id="msHot">' + msLoadingHtml() + '</div>') +
       msSectionHtml('最新榜', '<div class="ms-ranks" id="msNew">' + msLoadingHtml() + '</div>') +
       msSectionHtml('分类歌单', '<div class="ms-chips" id="msChips">' + chips + '</div><div class="ms-cards" id="msCat">' + msLoadingHtml() + '</div>');
+  }
+
+  async function msRunSearch(body, keyword) {
+    var box = body.querySelector('#msResults');
+    if (!box) return;
+    var platform = msPlatformPref();
+    box.hidden = false;
+    box.innerHTML = '<div class="ms-results-head"><strong>「' + esc(keyword) + '」</strong><span>' + esc(onlinePlatformLabel(platform)) + '</span></div>' + msLoadingHtml();
+    try {
+      var list = await onlineSearchPlatform(platform, keyword);
+      if (!list.length) { box.innerHTML = '<div class="ms-results-head"><strong>「' + esc(keyword) + '」</strong><span>' + esc(onlinePlatformLabel(platform)) + '</span></div>' + msErrorHtml('没有找到歌曲'); return; }
+      msView.searchIndex = {};
+      var rows = list.map(function (item, index) {
+        var song = { id: item.id, name: item.name, singer: item.singer, platform: platform };
+        msView.searchIndex[platform + ':' + item.id] = song;
+        return msSongHtml(song, index);
+      }).join('');
+      box.innerHTML = '<div class="ms-results-head"><strong>「' + esc(keyword) + '」</strong><span>' + esc(onlinePlatformLabel(platform)) + ' · ' + list.length + ' 首</span></div>' + rows;
+      box.scrollIntoView({ block: 'start' });
+    } catch (error) {
+      box.innerHTML = '<div class="ms-results-head"><strong>「' + esc(keyword) + '」</strong><span>' + esc(onlinePlatformLabel(platform)) + '</span></div>' + msErrorHtml();
+    }
   }
 
   function openMusicSearchPage() {
@@ -9972,14 +10022,54 @@
           if (card) { openMusicQqListPage(card.getAttribute('data-ms-list'), card.getAttribute('data-ms-name')); return; }
           var song = event.target.closest('[data-ms-song]');
           if (song) {
-            onlinePlay({ platform: 'tx', id: song.getAttribute('data-ms-song'), name: song.getAttribute('data-ms-title'), singer: song.getAttribute('data-ms-singer'), album: '' });
+            var songPlatform = song.getAttribute('data-ms-platform') || 'tx';
+            var songId = song.getAttribute('data-ms-song');
+            var indexed = msView.searchIndex && msView.searchIndex[songPlatform + ':' + songId];
+            onlinePlay(indexed || { platform: songPlatform, id: songId, name: song.getAttribute('data-ms-title'), singer: song.getAttribute('data-ms-singer'), album: '' });
+            return;
+          }
+          var platformBtn = event.target.closest('[data-ms-platform]');
+          if (platformBtn) {
+            var pfSheet = openSheet({
+              title: '搜索平台',
+              body: '<div class="ms-opt-sheet">' + ONLINE_PLATFORMS.map(function (item) {
+                return '<button class="ms-opt-row' + (item.key === msPlatformPref() ? ' is-on' : '') + '" type="button" data-ms-pick-platform="' + item.key + '">' + esc(item.label) + '</button>';
+              }).join('') + '</div>'
+            });
+            pfSheet.body.addEventListener('click', function (ev2) {
+              var pick = ev2.target.closest('[data-ms-pick-platform]');
+              if (!pick) return;
+              musicSettings().msPlatform = pick.getAttribute('data-ms-pick-platform');
+              persistSoon();
+              pfSheet.close();
+              msRefreshOptionButtons(body);
+            });
+            return;
+          }
+          var sourceBtn = event.target.closest('[data-ms-source]');
+          if (sourceBtn) {
+            var srcSheet = openSheet({
+              title: '播放来源',
+              body: '<div class="ms-opt-sheet">' +
+                '<button class="ms-opt-row' + (msSourcePref() === 'platform' ? ' is-on' : '') + '" type="button" data-ms-pick-source="platform">音乐平台</button>' +
+                '<button class="ms-opt-row' + (msSourcePref() === 'config' ? ' is-on' : '') + '" type="button" data-ms-pick-source="config">其他配置（已导入的播放来源）</button>' +
+                '</div>'
+            });
+            srcSheet.body.addEventListener('click', function (ev3) {
+              var pick = ev3.target.closest('[data-ms-pick-source]');
+              if (!pick) return;
+              musicSettings().msSource = pick.getAttribute('data-ms-pick-source');
+              persistSoon();
+              srcSheet.close();
+              msRefreshOptionButtons(body);
+            });
             return;
           }
           if (event.target.closest('[data-ms-go]')) {
             var input = body.querySelector('#msSearchInput');
             var keyword = input ? input.value.trim() : '';
             if (!keyword) return;
-            onlineSearchRun(keyword);
+            msRunSearch(body, keyword);
           }
         });
         body.addEventListener('keydown', function (event) {
@@ -9987,7 +10077,7 @@
           if (!event.target || event.target.id !== 'msSearchInput') return;
           event.preventDefault();
           var keyword = event.target.value.trim();
-          if (keyword) onlineSearchRun(keyword);
+          if (keyword) msRunSearch(body, keyword);
         });
         msLoadLists(body.querySelector('#msRec'), '10000000');
         msLoadRank(body.querySelector('#msHot'), '26');
@@ -10925,26 +11015,31 @@
       toast('互联网服务被关闭，无法播放');
       return '';
     }
+    var preferConfig = msSourcePref() === 'config';
     var sources = sourcePriorityList();
-    // 有音源时按优先级逐个脚本试，脚本只返回 URL，搜索仍走各平台接口
-    if (sources.length) {
+    async function tryConfigSources() {
+      if (!sources.length) return '';
       try {
         var resolved = await lxResolveFromSources(item);
-        if (resolved) return resolved;
+        return resolved || '';
       } catch (error) {
         if (lastSourceTrace) lastSourceTrace.push('音源脚本异常');
+        return '';
       }
     }
-    // 音源脚本没给出地址时，再用各平台的公开取址接口兜底（登录后 VIP 歌曲也能拿到可用地址）
-    try {
-      var direct = await onlinePlatformDirectUrl(item);
-      if (direct) {
-        lastResolveQuality = lastDirectQuality;
-        return direct;
+    async function tryPlatformDirect() {
+      try {
+        var direct = await onlinePlatformDirectUrl(item);
+        if (direct) { lastResolveQuality = lastDirectQuality; return direct; }
+      } catch (error) {
+        if (lastSourceTrace) lastSourceTrace.push('平台直连失败');
       }
-    } catch (error) {
-      if (lastSourceTrace) lastSourceTrace.push('平台直连失败');
+      return '';
     }
+    var first = preferConfig ? await tryConfigSources() : await tryPlatformDirect();
+    if (first) return first;
+    var second = preferConfig ? await tryPlatformDirect() : await tryConfigSources();
+    if (second) return second;
     // 公开接口也拿不到时，走网易云外链跳转：会 302 到可直接播放的 mp3，非 VIP 也能出声
     if (item.platform === 'wy') {
       var outer = 'https://music.163.com/song/media/outer/url?id=' + encodeURIComponent(item.id) + '.mp3';
