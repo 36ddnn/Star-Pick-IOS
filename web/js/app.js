@@ -2,7 +2,7 @@
   'use strict';
 
   const APP_VERSION = "1.4.1";
-  var APP_VERSION_CODE = 349;
+  var APP_VERSION_CODE = 350;
   var REMOTE_BASE = 'https://gitee.com/dingyiyun/Star-Pick/raw/master';
   var REPO_PAGE = 'https://gitee.com/dingyiyun/Star-Pick';
   var API_BASE = 'https://api.videoparse.cn';
@@ -60,6 +60,9 @@
     {
       version: '1.4.1',
       notes: [
+        '【新增】',
+        '解析页底部加了「宝贝回家」公益寻亲版块，随机展示一条走失 / 寻亲信息，点右上角刷新换一条，点「查看原始信息」可跳原页',
+        '该版块只在没有解析结果时出现，一旦出结果就整块让位；每次进解析页都重新在线获取，本机不保存任何记录',
         '【修复】',
         '修复播放列表超过 40 首后重启会丢掉新加歌曲的问题，加满时会明确提示，不再静默丢歌',
         '修复删掉中间歌曲后再添加，新歌可能与已有歌曲行号重复、列表顺序抖动的问题',
@@ -85,6 +88,9 @@
     {
       version: '1.4.0',
       notes: [
+        '【新增】',
+        '解析页底部加了「宝贝回家」公益寻亲版块，随机展示一条走失 / 寻亲信息，点右上角刷新换一条，点「查看原始信息」可跳原页',
+        '该版块只在没有解析结果时出现，一旦出结果就整块让位；每次进解析页都重新在线获取，本机不保存任何记录',
         '【修复】',
         '修复歌词部分显示异常的bug',
         '修复内置浏览器某些场景下卡死bug',
@@ -115,6 +121,9 @@
     {
       version: '1.3.9',
       notes: [
+        '【新增】',
+        '解析页底部加了「宝贝回家」公益寻亲版块，随机展示一条走失 / 寻亲信息，点右上角刷新换一条，点「查看原始信息」可跳原页',
+        '该版块只在没有解析结果时出现，一旦出结果就整块让位；每次进解析页都重新在线获取，本机不保存任何记录',
         '【解析与保存】',
         '修复网易云 VIP 歌曲获取不到播放地址、播放来源重命名后重启变回原名的问题',
         '每日壁纸改用新接口，超时自动切换备用来源；视频文件播放不再出现组件异常',
@@ -146,6 +155,9 @@
     {
       version: '1.3.8',
       notes: [
+        '【新增】',
+        '解析页底部加了「宝贝回家」公益寻亲版块，随机展示一条走失 / 寻亲信息，点右上角刷新换一条，点「查看原始信息」可跳原页',
+        '该版块只在没有解析结果时出现，一旦出结果就整块让位；每次进解析页都重新在线获取，本机不保存任何记录',
         '音乐功能新增在线搜索，用户可以通过功能设置开启互联网搜索服务后启用该功能',
         '新增桌面歌词功能',
         '新增频谱功能',
@@ -161,6 +173,9 @@
     {
       version: '1.3.7',
       notes: [
+        '【新增】',
+        '解析页底部加了「宝贝回家」公益寻亲版块，随机展示一条走失 / 寻亲信息，点右上角刷新换一条，点「查看原始信息」可跳原页',
+        '该版块只在没有解析结果时出现，一旦出结果就整块让位；每次进解析页都重新在线获取，本机不保存任何记录',
         '修复换歌、拖动进度条、暂停后重新播放时频谱不显示的问题。',
         '修复了播放器上的一些已知问题。'
       ]
@@ -168,6 +183,9 @@
     {
       version: '1.3.6',
       notes: [
+        '【新增】',
+        '解析页底部加了「宝贝回家」公益寻亲版块，随机展示一条走失 / 寻亲信息，点右上角刷新换一条，点「查看原始信息」可跳原页',
+        '该版块只在没有解析结果时出现，一旦出结果就整块让位；每次进解析页都重新在线获取，本机不保存任何记录',
         '新增了 Music 播放器，新增了播放歌单，新增了音频解析能力。',
         '该功能比较牛逼，如果不会使用的话，可以在设置页面中的「软件使用帮助指南」获取到帮助。',
         '欢迎各位宝宝更新。'
@@ -180,6 +198,9 @@
     {
       version: '1.3.4',
       notes: [
+        '【新增】',
+        '解析页底部加了「宝贝回家」公益寻亲版块，随机展示一条走失 / 寻亲信息，点右上角刷新换一条，点「查看原始信息」可跳原页',
+        '该版块只在没有解析结果时出现，一旦出结果就整块让位；每次进解析页都重新在线获取，本机不保存任何记录',
         '新增解析背景音乐，支持自定义转码。',
         '保存版块新增分类设置。',
         '解析图片可直接设置为背景。'
@@ -204,6 +225,9 @@
     {
       version: '1.2.5',
       notes: [
+        '【新增】',
+        '解析页底部加了「宝贝回家」公益寻亲版块，随机展示一条走失 / 寻亲信息，点右上角刷新换一条，点「查看原始信息」可跳原页',
+        '该版块只在没有解析结果时出现，一旦出结果就整块让位；每次进解析页都重新在线获取，本机不保存任何记录',
         '【新增】',
         '导航结构：固定底部 4 标签栏（解析 / 保存 / 素材 / 设置）；保存、素材升级为独立根页面。',
         '个人化功能：首页个人资料卡、资料编辑页；明暗模式 + 5 套主题强调色；主页 Logo 可调位置/大小、可关闭；自定义首页背景；新版应用图标。',
@@ -15712,6 +15736,7 @@
       window.scrollTo(0, 0);
       animateTabPage(dom.homeView, direction);
       syncDesktopLyricPage();
+      bbhjEnter();
       return;
     }
     var entry = restoreTabPage(tab);
@@ -21717,11 +21742,162 @@
     };
   }
 
+  // ---------------- 宝贝回家（公益寻亲信息） ----------------
+  // 接口：GET https://api.xiaotuo.net/bbhj ，随机返回一条走失 / 寻亲信息，需要 apikey。
+  // 不写入任何本地存储，每次进解析页都重新取；有解析结果时整块让位。
+  var BBHJ_URL = 'https://api.xiaotuo.net/bbhj';
+  var BBHJ_KEY = '511851-9212e5-aa4232-fed58f';
+  var bbhjSeq = 0;
+  var bbhjSource = '';
+
+  function bbhjPanel() { return $('#bbhjPanel'); }
+
+  function bbhjHasResult() {
+    var box = dom.resultArea;
+    if (!box || !box.classList.contains('visible')) return false;
+    var card = box.querySelector('.result-card');
+    if (!card || card.classList.contains('result-skeleton')) return false;
+    if (card.querySelector('#retryParseBtn')) return false;
+    return true;
+  }
+
+  function bbhjHeadHtml() {
+    return '<div class="bbhj-head"><h2 class="bbhj-title">宝贝回家</h2>' +
+      '<button class="bbhj-refresh" type="button" data-bbhj-refresh aria-label="换一条">' +
+      '<svg class="icon icon-16"><use href="#i-refresh"></use></svg></button></div>';
+  }
+
+  function bbhjYear(value) {
+    var match = /(\d{4})/.exec(String(value || ''));
+    return match ? match[1] : '';
+  }
+
+  function bbhjRender(item) {
+    var panel = bbhjPanel();
+    if (!panel) return;
+    var name = String(item.name || '').trim() || '未署名';
+    var sex = String(item.sex || '').trim();
+    var born = bbhjYear(item.birth_date);
+    var lostTime = String(item.lost_time || '').trim();
+    var place = String(item.lost_location || '').replace(/,+/g, ' ').replace(/\s+/g, ' ').trim();
+    var feature = String(item.feature || '').trim();
+    if (/^(无|無|未知|暂无)$/u.test(feature)) feature = '';
+    var code = String(item.record_no || '').trim();
+    var category = String(item.category_name || '').trim();
+    var source = String(item.source_url || '').trim();
+    bbhjSource = source;
+    var photo = String(item.photo_url || item.list_image_url || '').trim();
+
+    var tags = [];
+    if (sex) tags.push(sex);
+    if (born) tags.push(born + ' 年生');
+
+    var meta = [];
+    if (lostTime) meta.push(lostTime + ' 失踪');
+    if (place) meta.push(place);
+
+    var footLeft = [];
+    if (code) footLeft.push('编号 ' + code);
+    if (category) footLeft.push(category);
+
+    panel.innerHTML = bbhjHeadHtml() +
+      '<div class="bbhj-body">' +
+      (photo ? '<img class="bbhj-photo" src="' + esc(photo) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '') +
+      '<div class="bbhj-main">' +
+      '<span class="bbhj-name">' + esc(name) + (tags.length ? '　' + esc(tags.join(' · ')) : '') + '</span>' +
+      (meta.length ? '<span class="bbhj-meta">' + esc(meta.join(' · ')) + '</span>' : '') +
+      (feature ? '<p class="bbhj-feature">' + esc(feature) + '</p>' : '') +
+      '</div></div>' +
+      '<div class="bbhj-foot"><span class="bbhj-code">' + esc(footLeft.join(' · ')) + '</span>' +
+      (source ? '<button class="bbhj-link" type="button" data-bbhj-open>查看原始信息' +
+        '<svg class="icon icon-14"><use href="#i-arrow"></use></svg></button>' : '') +
+      '</div>';
+    panel.hidden = false;
+  }
+
+  function bbhjError(message) {
+    var panel = bbhjPanel();
+    if (!panel) return;
+    panel.innerHTML = bbhjHeadHtml() + '<p class="bbhj-empty">' + esc(message) + '</p>';
+    panel.hidden = false;
+  }
+
+  function bbhjSync() {
+    var panel = bbhjPanel();
+    if (!panel) return;
+    if (bbhjHasResult() || !BBHJ_KEY) {
+      bbhjSeq += 1;
+      panel.hidden = true;
+      return;
+    }
+    if (panel.innerHTML) panel.hidden = false;
+  }
+
+  async function bbhjLoad() {
+    var panel = bbhjPanel();
+    if (!panel || !BBHJ_KEY || bbhjHasResult()) { bbhjSync(); return; }
+    var seq = ++bbhjSeq;
+    if (!panel.querySelector('.bbhj-body')) {
+      panel.innerHTML = bbhjHeadHtml() + '<p class="bbhj-empty">正在获取寻亲信息…</p>';
+      panel.hidden = false;
+    }
+    try {
+      var url = BBHJ_URL + '?apikey=' + encodeURIComponent(BBHJ_KEY);
+      var response = await httpFetch('GET', url, '', '', { 'Accept': 'application/json' }, 15000);
+      if (seq !== bbhjSeq) return;
+      var text = responseText(response);
+      var json = safeJson(text, null);
+      var item = json && (json.data || json);
+      if (!item || (!item.name && !item.record_no)) {
+        bbhjError('暂时没能获取寻亲信息');
+        return;
+      }
+      bbhjRender(item);
+    } catch (error) {
+      if (seq !== bbhjSeq) return;
+      bbhjError('暂时没能获取寻亲信息');
+    }
+  }
+
+  function bindBbhjPanel() {
+    var panel = bbhjPanel();
+    if (!panel || panel.__bbhjBound) return;
+    panel.__bbhjBound = true;
+    panel.addEventListener('click', function (event) {
+      var refresh = event.target.closest('[data-bbhj-refresh]');
+      if (refresh) { bbhjLoad(); return; }
+      if (event.target.closest('[data-bbhj-open]')) { openBbhjSource(bbhjSource); return; }
+      if (event.target.closest('.bbhj-empty')) bbhjLoad();
+    });
+    if (window.MutationObserver && dom.resultArea) {
+      var observer = new MutationObserver(function () { bbhjSync(); });
+      observer.observe(dom.resultArea, { childList: true, subtree: true });
+      panel.__bbhjObserver = observer;
+    }
+  }
+
+  function openBbhjSource(url) {
+    if (!url) return;
+    try {
+      if (Native && typeof Native.openBrowser === 'function' && Native.openBrowser(url)) return;
+    } catch (error) { }
+    try {
+      if (Native && typeof Native.openUrl === 'function' && Native.openUrl(url)) return;
+    } catch (error) { }
+    window.open(url, '_blank', 'noopener');
+  }
+
+  function bbhjEnter() {
+    bindBbhjPanel();
+    bbhjSync();
+    bbhjLoad();
+  }
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', function () { init(); langBootstrap(); });
+    document.addEventListener('DOMContentLoaded', function () { init(); langBootstrap(); bbhjEnter(); });
   } else {
     init();
     langBootstrap();
+    bbhjEnter();
   }
 })();
 
