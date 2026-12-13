@@ -2,7 +2,7 @@
   'use strict';
 
   const APP_VERSION = "1.4.1";
-  var APP_VERSION_CODE = 361;
+  var APP_VERSION_CODE = 362;
   var REMOTE_BASE = 'https://gitee.com/dingyiyun/Star-Pick/raw/master';
   var REPO_PAGE = 'https://gitee.com/dingyiyun/Star-Pick';
   var API_BASE = 'https://api.videoparse.cn';
@@ -22527,11 +22527,16 @@
     if (state.tab !== 'music') return false;
     if (document.body.classList.contains('is-lyric-view')) return false;
     if (!document.body.classList.contains('music-mode')) return false;
+    if (state.musicPane && state.musicPane !== 'player') return false;
     var view = musicView;
     if (!view || !view.page) return false;
     var root = view.page.page || view.page;
     if (!root || !root.classList || typeof root.classList.contains !== 'function') return false;
-    return root.classList.contains('mp-page');
+    if (!root.classList.contains('mp-page')) return false;
+    if (root.hidden) return false;
+    var rect = typeof root.getBoundingClientRect === 'function' ? root.getBoundingClientRect() : null;
+    if (!rect || rect.width < 40 || rect.height < 40) return false;
+    return true;
   }
 
   function nfRunning() {
@@ -22586,8 +22591,8 @@
     var avatar = String(item.comment_avatar_url || '').trim();
     var avatarHtml = avatar
       ? '<img src="' + esc(avatar) + '" alt="" loading="lazy">'
-      : icon('user', 'icon-14');
-    return '<span class="nf-avatar">' + avatarHtml + '</span>' +
+      : '<img class="nf-avatar-brand" src="assets/logo.png" alt="">';
+    return '<span class="nf-avatar' + (avatar ? '' : ' has-brand') + '">' + avatarHtml + '</span>' +
       '<span class="nf-body">' +
       '<span class="nf-text"></span>' +
       '<span class="nf-meta"></span>' +
