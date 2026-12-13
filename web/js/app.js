@@ -1,8 +1,8 @@
 (function () {
   'use strict';
 
-  const APP_VERSION = "1.4.0";
-  var APP_VERSION_CODE = 337;
+  const APP_VERSION = "1.4.1";
+  var APP_VERSION_CODE = 338;
   var REMOTE_BASE = 'https://gitee.com/dingyiyun/Star-Pick/raw/master';
   var REPO_PAGE = 'https://gitee.com/dingyiyun/Star-Pick';
   var API_BASE = 'https://api.videoparse.cn';
@@ -57,6 +57,17 @@
   var MAX_SAVES = 60;
   var MAX_RECORDS = 80;
   var CHANGELOG = [
+    {
+      version: '1.4.1',
+      notes: [
+        '【修复】',
+        '修复播放列表超过 40 首后重启会丢掉新加歌曲的问题，加满时会明确提示，不再静默丢歌',
+        '修复删掉中间歌曲后再添加，新歌可能与已有歌曲行号重复、列表顺序抖动的问题',
+        '【优化】',
+        '在线搜索的平台接口异常时显示「平台暂时不可用」，不再显示成「没有找到歌曲」',
+        '平台选择处会标记当前不可用的平台，接口恢复后自动清除'
+      ]
+    },
     {
       version: '1.4.0',
       notes: [
@@ -3750,6 +3761,27 @@
 
   var MUSIC_LIMIT = 40;
   var MUSIC_LYRICS_LIMIT = 24000;
+
+  // 播放列表总量闸：#12 三处 push 统一走这里，避免第 41 首在重启后被 normalizeData 的 slice(-40) 静默丢掉。
+  function playlistRoom() {
+    return Math.max(0, MUSIC_LIMIT - playlistEntries().length);
+  }
+
+  function playlistFullToast() {
+    toast('播放列表最多 ' + MUSIC_LIMIT + ' 首，请先删除一些');
+  }
+
+  // #13 新歌 seq 取该歌单现存最大 seq + 1；删歌后不会和现存行号撞号。
+  function musicNextSeq(listId) {
+    var max = 0;
+    playlistEntries().forEach(function (item) {
+      if (!item || String(item.listId || '') !== String(listId)) return;
+      var seq = Number(item.seq) || 0;
+      if (seq > max) max = seq;
+    });
+    return max + 1;
+  }
+
   var MUSIC_SOURCE_LABEL = { local: '本地', url: '直链' };
 
   var musicState = {
@@ -6537,8 +6569,11 @@
       var key = entry.source === 'url' ? String(entry.src || '') : String(entry.path || '');
       if (key) existing[key] = true;
     });
+    var room = playlistRoom();
+    if (!room) { playlistFullToast(); return false; }
     var added = 0;
     pack.songs.forEach(function (song) {
+      if (added >= room) return;
       if (!song.url || existing[song.url]) return;
       existing[song.url] = true;
       state.data.playlist.push({
@@ -6558,6 +6593,7 @@
       added += 1;
     });
     if (!added) { toast('演示歌单里没有新的音频'); return false; }
+    if (added < pack.songs.length) toast('播放列表最多 ' + MUSIC_LIMIT + ' 首，本次导入 ' + added + ' 首');
     var songs = musicSongs(list.id);
     musicSettings().listId = list.id;
     musicSettings().currentId = songs[0] ? songs[0].id : '';
@@ -9942,11 +9978,20 @@
     return onlinePlatformLabel(msPlatformPref()) || '球球';
   }
 
+  // 搜索结果只替换页面内容，不会重新走一遍打开流程；这里把音乐区的页签高亮钉回「搜索」，
+  // 否则 state.musicPane 被别的流程改回 'player' 后底栏会错高亮成「音乐」。
+  function msSyncPane() {
+    if (state.tab !== 'music') return;
+    state.musicPane = 'search';
+    syncMusicTabLabels();
+  }
+
   function msRefreshOptionButtons(root) {
     if (!root) return;
     var pf = root.querySelector('[data-ms-platform]');
     var src = root.querySelector('[data-ms-source]');
-    if (pf) pf.textContent = '平台：' + msOptionLabel('platform');
+    // 上一次搜索若适配器报错，平台胶囊直接标「不可用」，不用等再搜一次才知道。
+    if (pf) pf.textContent = '平台：' + msOptionLabel('platform') + (onlineSearchErrors[msPlatformPref()] ? '（不可用）' : '');
     if (src) src.textContent = '来源：' + msOptionLabel('source');
   }
 
@@ -9977,8 +10022,19 @@
     box.hidden = false;
     box.innerHTML = '<div class="ms-results-head"><strong>「' + esc(keyword) + '」</strong><span>' + esc(onlinePlatformLabel(platform)) + '</span></div>' + msLoadingHtml();
     try {
+      var label = onlinePlatformLabel(platform);
       var list = await onlineSearchPlatform(platform, keyword);
-      if (!list.length) { box.innerHTML = '<div class="ms-results-head"><strong>「' + esc(keyword) + '」</strong><span>' + esc(onlinePlatformLabel(platform)) + '</span></div>' + msErrorHtml('没有找到歌曲'); return; }
+      if (!list.length) {
+        // 适配器抛错时不再显示成「没有找到歌曲」，避免平台失效被误当成搜不到。
+        var reason = onlineSearchErrors[platform] || '';
+        var tip = reason ? '「' + label + '」暂时不可用' : '没有找到歌曲';
+        msView.searchIndex = {};
+        box.innerHTML = '<div class="ms-results-head"><strong>「' + esc(keyword) + '」</strong><span>' + esc(label) + '</span></div>' + msErrorHtml(tip);
+        msRefreshOptionButtons(body);
+        if (reason) toast(tip);
+        msSyncPane();
+        return;
+      }
       msView.searchIndex = {};
       var rows = list.map(function (item, index) {
         var song = { id: item.id, name: item.name, singer: item.singer, platform: platform };
@@ -9986,9 +10042,12 @@
         return msSongHtml(song, index);
       }).join('');
       box.innerHTML = '<div class="ms-results-head"><strong>「' + esc(keyword) + '」</strong><span>' + esc(onlinePlatformLabel(platform)) + ' · ' + list.length + ' 首</span></div>' + rows;
+      msRefreshOptionButtons(body);
+      msSyncPane();
       box.scrollIntoView({ block: 'start' });
     } catch (error) {
-      box.innerHTML = '<div class="ms-results-head"><strong>「' + esc(keyword) + '」</strong><span>' + esc(onlinePlatformLabel(platform)) + '</span></div>' + msErrorHtml();
+      box.innerHTML = '<div class="ms-results-head"><strong>「' + esc(keyword) + '」</strong><span>' + esc(onlinePlatformLabel(platform)) + '</span></div>' + msErrorHtml('「' + onlinePlatformLabel(platform) + '」暂时不可用');
+      msSyncPane();
     }
   }
 
@@ -12892,11 +12951,11 @@
     if (!list || !entry) return;
     var exists = musicSongs(listId).some(function (item) { return musicSameSong(item, entry); });
     if (exists) { toast('「' + list.name + '」里已经有这首了'); return; }
-    var next = state.data.playlist.length + 1;
+    if (!playlistRoom()) { playlistFullToast(); return; }
     var copy = JSON.parse(JSON.stringify(entry));
     copy.id = uid();
     copy.listId = listId;
-    copy.seq = next;
+    copy.seq = musicNextSeq(listId);
     copy.addedAt = Date.now();
     state.data.playlist.push(copy);
     persist();
@@ -13519,7 +13578,7 @@
       title: list.name,
       body: '<div class="music-sheet-list">' +
         (virtual ? '' : '<button class="music-sheet-row" type="button" data-pl-act="info">' + icon('edit') + '<span>编辑歌单信息</span></button>') +
-        '<button class="music-sheet-row" type="button" data-pl-act="import">' + icon('folder') + '<span>导入歌单</span></button>' +
+        '<button class="music-sheet-row" type="button" data-pl-act="import">' + icon('folder') + '<span>导入歌单</span><em>' + playlistEntries().length + ' / ' + MUSIC_LIMIT + ' 首</em></button>' +
         (virtual ? '' : '<button class="music-sheet-row" type="button" data-pl-act="export">' + icon('download') + '<span>导出歌单</span></button>') +
         '<button class="music-sheet-row" type="button" data-pl-act="new">' + icon('plus') + '<span>新建歌单</span></button>' +
         (virtual ? '<button class="music-sheet-row" type="button" data-pl-act="cache">' + icon('download') + '<span>缓存设置</span><em>' + musicCacheLimitText() + '</em></button>' : '') +
@@ -14195,10 +14254,7 @@
   }
 
   async function musicImportAudio() {
-    if (musicSongs().length >= MUSIC_LIMIT) {
-      toast('播放列表最多 ' + MUSIC_LIMIT + ' 首，请先删除一些');
-      return;
-    }
+    if (!playlistRoom()) { playlistFullToast(); return; }
     var result;
     state.musicPickPending = true;
     try {
@@ -14283,10 +14339,7 @@
   }
 
   function musicAskUrl() {
-    if (musicSongs().length >= MUSIC_LIMIT) {
-      toast('播放列表最多 ' + MUSIC_LIMIT + ' 首，请先删除一些');
-      return;
-    }
+    if (!playlistRoom()) { playlistFullToast(); return; }
     var body = document.createElement('div');
     body.className = 'music-form';
     body.innerHTML =

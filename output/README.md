@@ -3,38 +3,18 @@
 gitee.com/dingyiyun/Star-Pick 
 复制上方链接在浏览器打开。
 
-当前版本：V.1.4.0
+当前版本：V.1.4.1
 
-浏览器状态下，点击[立即下载](https://gitee.com/dingyiyun/Star-Pick/raw/master/xingshiqutu-1.4.0.apk)
+浏览器状态下，点击[立即下载](https://gitee.com/dingyiyun/Star-Pick/raw/master/xingshiqutu-1.4.1.apk)
 
-1.4.0更新日志：
+1.4.1更新日志：
 **【修复】**
-- 修复歌词部分显示异常的bug
-- 修复内置浏览器某些场景下卡死bug
-- 修复切换页面时偶发弹窗bug
-- 修复在线音乐搜索结果经常无法播放bug
-- 修复数据包导出兼容Windows格式问题
-- 修复播放页面卡死后播放键失效的问题
-- 修复播放列表点击后无法正常播放问题
-- 修复歌词在线搜索问题
-- 修复K歌双槽推进问题
-- 修复底栏遮挡页面与抽屉控件、导致点不到的问题
-- 修复音乐搜索页无法滚动、歌单歌名乱码的问题
+- 修复播放列表超过 40 首后重启会丢掉新加歌曲的问题，加满时会明确提示，不再静默丢歌
+- 修复删掉中间歌曲后再添加，新歌可能与已有歌曲行号重复、列表顺序抖动的问题
 
-**【安全兼容】**
-- 修复远程调试隐私暴露问题
-- 修复http注入泄露隐私问题
-
-**【更改】**
-- 芸芸平台登录时优先展示PhoneUA
-- 音乐页底栏随页签切换为「列表 / 搜索」
-- 播放列表顶部不再显示搜索框
-- 未登录提示弹出后自动展开音乐账号抽屉
-
-**【新增】**
-- 迷你播放条
-- 音乐搜索页：为你推荐、热播榜、最新榜与分类歌单
-- 用户可以在Windows电脑使用星拾软件，目前还未发布，项目已建立
+**【优化】**
+- 在线搜索的平台接口异常时显示「平台暂时不可用」，不再显示成「没有找到歌曲」
+- 平台选择处会标记当前不可用的平台，接口恢复后自动清除
 
 星拾取图是一款面向 Android 的短视频解析工具。界面使用原生 HTML、CSS、JavaScript 编写，运行在 WebView 中；原生层负责网络请求、文件保存、悬浮窗、在线更新、网络环境检测等能力。
 
@@ -50,12 +30,12 @@ gitee.com/dingyiyun/Star-Pick
 
 | 项目 | 信息 |
 | --- | --- |
-| 当前版本 | 1.4.0 |
-| versionCode | 337 |
+| 当前版本 | 1.4.1 |
+| versionCode | 338 |
 | 包名 | `com.xingshiqutu.wyyl` |
 | 最低系统 | Android 7.0（API 24） |
 | 目标系统 | Android 15（API 35） |
-| 安装包 | `https://gitee.com/dingyiyun/Star-Pick/raw/master/xingshiqutu-1.4.0.apk` |
+| 安装包 | `https://gitee.com/dingyiyun/Star-Pick/raw/master/xingshiqutu-1.4.1.apk` |
 | 更新清单 | `output/latest.json` |
 
 ## 功能
@@ -112,7 +92,7 @@ gitee.com/dingyiyun/Star-Pick
 
 ## 安装
 
-1. 下载 `xingshiqutu-1.4.0.apk`
+1. 下载 `xingshiqutu-1.4.1.apk`
 2. 在手机上允许“安装未知应用”
 3. 安装后首次打开，按提示确认联网用途
 4. 需要保存内容时再授予存储权限，不会在启动时强制申请
@@ -142,7 +122,7 @@ xingshiqutu/
 ├─ scripts/
 │  └─ build_apk.ps1
 ├─ output/                        # 每次发版的交付物
-│  ├─ xingshiqutu-1.4.0.apk
+│  ├─ xingshiqutu-1.4.1.apk
 │  ├─ latest.json
 │  └─ README.md
 └─ .secrets/                       # 签名文件，禁止提交
@@ -240,7 +220,7 @@ output/xingshiqutu-<versionName>.apk
 {
   "force": "0",
   "version": "1.1.7",
-  "versionCode": 337,
+  "versionCode": 338,
   "content": "星拾取图 1.1.7 更新\n首次引导最后一步新增底部抽屉上拉全屏演示。\n授权卡片所有状态均显示边缘流光。\n公告弹窗改用 notes 作为公告文本。",
   "url": "https://gitee.com/dingyiyun/Star-Pick/raw/master/xingshiqutu-1.1.7.apk",
   "size": 219103,
@@ -356,7 +336,7 @@ window.__nativeProgress(id, percent);
 
 1. 修改版本号和更新日志
 2. 构建 APK
-3. 将 `output/xingshiqutu-1.4.0.apk` 上传到 Gitee 仓库根目录
+3. 将 `output/xingshiqutu-1.4.1.apk` 上传到 Gitee 仓库根目录
 4. 计算新 APK 的 `size` 和 `sha256`
 5. 更新 `latest.json` 并上传
 6. 安装旧版本，确认能检测更新并下载安装
@@ -364,7 +344,7 @@ window.__nativeProgress(id, percent);
 可以直接使用 PowerShell 计算：
 
 ```powershell
-$apk = "output\xingshiqutu-1.4.0.apk"
+$apk = "output\xingshiqutu-1.4.1.apk"
 Get-Item $apk | Select-Object Length
 Get-FileHash $apk -Algorithm SHA256
 ```

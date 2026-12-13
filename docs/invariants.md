@@ -19,13 +19,13 @@
 | 9 | `∀ 歌名: 同歌判定自反、跨标题不对称` | `onlineSameSong` | **PASS**（`same-song`） | — |
 | 10 | `∀ 歌词+offset: 整体平移且顺序不变` | `musicLyricLines` | **PASS**（`lyric-offset`） | — |
 | 11 | `∀ 更新日志: 条目数 = li 数 ∧ 分组 ≤ 4` | `updateNotesHtml` | **PASS**（`update-notes`） | — |
+| 12 | `∀D: |N(D).playlist| ≤ 40 ∧ 新歌不会被旧歌挤掉` | `web/js/app.js` `normalizeData:539` / `playlistRoom()` / `musicDemoImport` / `musicAddEntryToList` | **HOLDS**（`inv-data-playlist-cap`） | 反例：写入端三处 `push` 无闸，第 41 首重启后被 `slice(-40)` 静默丢掉；现在手动添加 / 演示包 / 数据包导入统一走 `playlistRoom()` 闸，满了给提示不再静默 |
+| 13 | `∀ 歌单 L: seq 在 L 内唯一` | `normalizeData:577` 加载重算 + `musicNextSeq()` | **HOLDS**（`inv-data-seq-unique`） | 反例：3 首 seq=1,2,3，删 seq=2 后再加 → 新 seq=3 撞号；现在新歌取该歌单现存最大 seq + 1 |
 
 ## 已定位、但还没自动化的反例
 
 | # | 不变量（∀） | 反例 | 影响 | 状态 |
 | --- | --- | --- | --- | --- |
-| 12 | `|P| ≤ 40` 且「新歌不会被旧歌挤掉」 | 写入端无闸：手动添加、演示包导入、`.xsmusic` 导入都直接 `push`；加载端原为 `slice(0,40)` | 第 41 首起重启后静默丢失 | 加载端已改 `slice(-40)`（保最新 40），写入端**未全部加闸** |
-| 13 | `∀ 歌单 L: seq 在 L 内唯一` | 新歌 `seq = playlist.length + 1`；3 首 seq=1,2,3，删 seq=2 后再加 → 新 seq=3，与现存 3 撞号 | 若排序/去重依赖 seq，列表顺序可能抖动 | 加载时重算，运行时可能撞；未断言 |
 | 14 | `playing ∧ loading` 不可同时为真 | 原生 `onPrepared/onCompletion/onError` 与 JS 的 `musicState.loading` 两套状态机，事件乱序（快速切歌）时可同时为真 | 播放键无响应/一直转圈 | 需真机 + `log build` 日志，属性测试无法覆盖 |
 | 15 | `document` 上同名监听器至多一个（心跳、keydown、scroll） | `musicPulseEnsure` 用标志位防重；页面级 keydown 在 `closePage` 是否移除未断言 | 反复开合页签后监听器叠加、内存增长 | 未断言 |
 | 16 | 清缓存不得删除本地导入文件 | 旧版「音乐播放器缓存/播放列表与歌词」会 `deleteFile` 与清空 playlist | 用户本地歌被删 | 已删除这两项；无运行时断言 |
@@ -45,6 +45,6 @@
 
 ## 怎么继续
 
-1. 给三处 `playlist.push` 统一加 `canAddToPlaylist()` 闸（#12），并在设置页给「最多 40 首」的说明。
-2. `seq` 改为「该歌单现有最大 seq + 1」（#13）。
-3. 把 #14/#15 做成 `log build` 下的运行时断言：`assert(!(playing&&loading))`、`assert(listenerCount<=1)`，失败写 `run.log`。
+1. 把 #14/#15 做成 `log build` 下的运行时断言：`assert(!(playing&&loading))`、`assert(listenerCount<=1)`，失败写 `run.log`。
+2. 搜索适配器（5 家）依赖各家网页接口，改版/风控会失效；309 起 `onlineSearchErrors` 会记录最后一次错误，搜索页显示「平台暂时不可用」、平台胶囊追加「（不可用）」，可补自动降级到下一家。
+3. `tests/perf/bench.mjs` 在仓库里并不存在（交接说明里提过），要量性能得先补这个脚本。

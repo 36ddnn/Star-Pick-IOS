@@ -116,6 +116,64 @@ export default [
       return {ok:true};`
   },
   {
+    id: 'inv-data-playlist-cap',
+    kind: 'invariant',
+    statement: '∀ D：|N(D).playlist| ≤ 40，且截断保留最新添加的歌（旧歌先出，新歌不会被旧歌挤掉）',
+    bug: '写入端三处 push 无闸：手动添加 / 演示包 / .xsmusic 导入都能把总量推过 40，重启后被 slice(-40) 静默丢掉',
+    iterations: 100,
+    gen: (rng) => {
+      const n = 20 + Math.floor(rng() * 60);
+      const playlist = [];
+      for (let i = 0; i < n; i++) {
+        playlist.push({ id: 'id' + i, listId: 'default', title: 'T' + i, source: 'local', path: 'D:/m/' + i + '.mp3', seq: i + 1, addedAt: 1000 + i });
+      }
+      return { musicLists: [{ id: 'default', name: '默认' }], playlist, music: { currentId: 'id0', recentIds: [] } };
+    },
+    shrink: () => [{
+      musicLists: [{ id: 'default', name: '默认' }],
+      playlist: Array.from({ length: 41 }, (_, i) => ({ id: 'id' + i, listId: 'default', title: 'T' + i, source: 'local', path: 'D:/m/' + i + '.mp3', seq: i + 1 })),
+      music: { currentId: '', recentIds: [] }
+    }],
+    check: `var d=P.normalizeData(input);
+      if(d.playlist.length>40)return {ok:false,detail:'超过 40 首：'+d.playlist.length};
+      var ids=d.playlist.map(function(e){return String(e.id)});
+      if(input.playlist.length>40&&ids.indexOf('id'+ (input.playlist.length-1))<0)return {ok:false,detail:'最新一首被挤掉了'};
+      return {ok:true};`
+  },
+  {
+    id: 'inv-data-seq-unique',
+    kind: 'invariant',
+    statement: '∀ D：同一歌单内 seq 两两不同（列表顺序依赖 seq，撞号会抖动）',
+    bug: '删掉中间一首后再添加，新歌 seq = playlist.length+1 会和现存行号撞号',
+    iterations: 100,
+    gen: (rng) => {
+      const lists = [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }];
+      const playlist = [];
+      const n = 2 + Math.floor(rng() * 12);
+      for (let i = 0; i < n; i++) {
+        const listId = lists[Math.floor(rng() * lists.length)].id;
+        playlist.push({ id: 'id' + i, listId, title: 'T' + i, source: 'local', path: 'D:/m/' + i + '.mp3', seq: 1 + Math.floor(rng() * 3) });
+      }
+      return { musicLists: lists, playlist, music: { currentId: '', recentIds: [] } };
+    },
+    shrink: () => [{
+      musicLists: [{ id: 'a', name: 'A' }],
+      playlist: [
+        { id: 'x', listId: 'a', title: 'X', source: 'local', path: 'D:/x.mp3', seq: 1 },
+        { id: 'y', listId: 'a', title: 'Y', source: 'local', path: 'D:/y.mp3', seq: 3 },
+        { id: 'z', listId: 'a', title: 'Z', source: 'local', path: 'D:/z.mp3', seq: 3 }
+      ],
+      music: { currentId: '', recentIds: [] }
+    }],
+    check: `var d=P.normalizeData(input), seen={};
+      for(var i=0;i<d.playlist.length;i++){
+        var e=d.playlist[i], key=String(e.listId)+'#'+Number(e.seq);
+        if(seen[key])return {ok:false,detail:'同歌单 seq 撞号 '+key};
+        seen[key]=1;
+      }
+      return {ok:true};`
+  },
+  {
     id: 'inv-tab-stack',
     kind: 'invariant',
     statement: '∀ 页签/返回操作序列：页面栈非空、栈顶页在 DOM 中、同一时刻只显示一页、激活页签 ≤1',

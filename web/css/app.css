@@ -1,4 +1,4 @@
-﻿:root {
+:root {
   --bg: #F5F5F5;
   --surface: #FFFFFF;
   --surface-2: #F3F6FB;
@@ -5620,8 +5620,20 @@ html[data-theme="dark"] .cache2-tab.is-active { box-shadow: 0 1px 4px rgba(0, 0,
 }
 .consent-actions .button { flex: 1; }
 .modal.consent-modal {
-  max-height: calc(100dvh - 100px - var(--safe-bottom));
+  /* 用上下边距把高度钉死在视口里：老 WebView（Chrome 94 及以下）对 dvh 和嵌套 flex 的高度计算
+     会失效，弹窗会算出几千像素高，标题和按钮全被顶出屏幕。fixed + top/bottom 在任何引擎上都成立。 */
+  position: fixed;
+  top: 40px;
+  bottom: calc(24px + var(--safe-bottom));
+  left: max(16px, var(--safe-left));
+  right: max(16px, var(--safe-right));
+  width: auto;
+  max-width: 480px;
+  margin: 0 auto;
+  max-height: none;
 }
+.modal.consent-modal .modal-body { min-height: 0; }
+.modal.consent-modal .modal-foot { flex: none; }
 body.consent-pending #app,
 body.consent-pending #homeLogo {
   visibility: hidden !important;
