@@ -2,7 +2,7 @@
   'use strict';
 
   const APP_VERSION = "1.4.1";
-  var APP_VERSION_CODE = 342;
+  var APP_VERSION_CODE = 343;
   var REMOTE_BASE = 'https://gitee.com/dingyiyun/Star-Pick/raw/master';
   var REPO_PAGE = 'https://gitee.com/dingyiyun/Star-Pick';
   var API_BASE = 'https://api.videoparse.cn';
@@ -70,7 +70,8 @@
         '在线搜索的平台接口异常时显示「平台暂时不可用」，不再显示成「没有找到歌曲」',
         '平台选择处会标记当前不可用的平台，接口恢复后自动清除',
         '抽屉里有可切换的控件时（歌词模式、EQ 等），高度会重新测量，不再留空白或被切掉',
-        '修复部分在线平台歌名 / 歌手里出现「\\u0026」这类转义字面量、直接显示成怪字符的问题'
+        '修复部分在线平台歌名 / 歌手里出现「\\u0026」这类转义字面量、直接显示成怪字符的问题',
+        '播放列表页和音乐搜索页也显示迷你播放条，翻歌、搜歌时能直接暂停或继续'
       ]
     },
     {
@@ -4625,6 +4626,13 @@
   }
 
   function miniGlassOpenMusic() {
+    // 已经在音乐页签里（例如正停在播放列表 / 搜索页）时，switchTab 会直接返回，
+    // 这里要显式把播放页叫回来，否则点封面什么都不发生。
+    if (state.tab === 'music') {
+      musicShowPlayer();
+      syncMiniGlass();
+      return;
+    }
     switchTab('music');
     syncMiniGlass();
   }
@@ -4861,7 +4869,17 @@
   }
 
   function miniGlassVisible() {
-    return !!(state.tab !== 'music' && musicState.trackId && musicCurrent());
+    if (!musicState.trackId || !musicCurrent()) return false;
+    if (state.tab !== 'music') return true;
+    // 音乐页签下：播放页自己有完整控制条，不再挂迷你条；
+    // 播放列表 / 搜索这些子页要让迷你条出现，方便边翻歌边暂停切歌。
+    var pages = state.pages || [];
+    for (var i = pages.length - 1; i >= 0; i -= 1) {
+      var page = pages[i] && pages[i].page;
+      if (!page) continue;
+      return !page.classList.contains('mp-page');
+    }
+    return true;
   }
 
   function syncMiniGlass() {
@@ -4870,10 +4888,11 @@
     el.hidden = false;
     var entry = musicCurrent() || {};
     var cover = String(entry.cover || '');
+    // 本地音频常常没有封面，留空会变成一个看不出内容的灰团，统一退到应用图标。
+    if (!cover) cover = 'icons/app-icon-512.png';
     if (cover !== miniGlass.cover) {
       miniGlass.cover = cover;
-      if (cover) miniGlass.img.src = cover;
-      else miniGlass.img.removeAttribute('src');
+      miniGlass.img.src = cover;
     }
     var status = musicStatus();
     var playing = !!(status && status.playing);
@@ -14778,6 +14797,13 @@
   function musicShowPlayer() {
     if (state.tab !== 'music') { switchTab('music', false); return; }
     while (state.pages.length > 1) closePage();
+    var top = state.pages[state.pages.length - 1];
+    // 播放列表 / 搜索页会把播放页顶掉，这里必须把播放页重新立起来：
+    // 否则底栏已经切回「音乐」，画面还停在列表上。
+    if (!top || !top.page || !top.page.classList.contains('mp-page')) {
+      while (state.pages.length) closePage();
+      openMusicPage();
+    }
     state.musicPane = 'player';
     syncMusicTabLabels();
   }
