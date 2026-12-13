@@ -9621,3 +9621,44 @@ body.overlay-open .tab-hit-shield { display: none; }
 .bbhj-code { font-size: 12px; color: var(--muted); }
 .bbhj-link { cursor: pointer; display: inline-flex; align-items: center; gap: 4px; padding: 4px 0; font-size: 13px; color: var(--accent); background: none; }
 .bbhj-empty { margin: 16px 0 0; font-size: 13px; color: var(--muted); }
+
+/* 网易云乐评：播放页顶部随机浮层，5 秒自动收起 */
+.nf-card {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: calc(16px + var(--safe-top, 0px));
+  width: calc(100% - 32px);
+  max-width: 688px;
+  margin: 0 auto;
+  z-index: 250;
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .18);
+  opacity: 0;
+  transform: translate3d(0, -10px, 0);
+  transition: opacity .22s ease, transform .22s ease;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.nf-card.is-show { opacity: 1; transform: translate3d(0, 0, 0); }
+.nf-text {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.62;
+  color: var(--ink);
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.nf-meta { margin: 12px 0 0; font-size: 12px; color: var(--muted); }
+
+/* 「更多」抽屉行数变多后要能滚动，否则底部几行点不到 */
+.sheet.more-sheet .sheet-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}

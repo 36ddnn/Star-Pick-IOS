@@ -2,7 +2,7 @@
   'use strict';
 
   const APP_VERSION = "1.4.1";
-  var APP_VERSION_CODE = 351;
+  var APP_VERSION_CODE = 352;
   var REMOTE_BASE = 'https://gitee.com/dingyiyun/Star-Pick/raw/master';
   var REPO_PAGE = 'https://gitee.com/dingyiyun/Star-Pick';
   var API_BASE = 'https://api.videoparse.cn';
@@ -485,6 +485,7 @@
         playQuality: 'auto',
         soundEffect: 'off',
         desktopLyric: false,
+    nfComment: true,
         musicHelpClosed: false,
         autoHideTabbar: true,
         eqBands: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
@@ -805,6 +806,7 @@
       var effect = String(input.settings.soundEffect || '');
       if (['off', 'pop', 'rock', 'bass', 'vocal', 'custom'].indexOf(effect) >= 0) base.settings.soundEffect = effect;
       base.settings.desktopLyric = input.settings.desktopLyric === true;
+    base.settings.nfComment = input.settings.nfComment !== false;
       base.settings.musicHelpClosed = input.settings.musicHelpClosed === true;
       if (Array.isArray(input.settings.eqBands) && input.settings.eqBands.length) {
         base.settings.eqBands = input.settings.eqBands.map(function (value) {
@@ -5991,6 +5993,7 @@
     var pulseSupported = musicCoverPulseSupported(coverStyle);
     var html = '<div class="mp-more-list">' +
       musicMoreRow('coverStyle', '封面设置', musicCoverStyleLabel(coverStyle)) +
+      musicMoreRow('nfcomment', '网易云乐评', nfOn() ? '开' : '关') +
       musicMoreRow('sleep', '定时播放', sleep ? (sleep.whole ? '播完这首' : musicSleepRemainText()) : '关闭') +
       musicMoreRow('volumeGain', '音量增益', musicGainLabel()) +
       musicMoreRow('loudnessNorm', '响度统一化', musicLoudnessNormOn() ? '开' : '关') +
@@ -6041,6 +6044,7 @@
         setTimeout(musicPulseEnsure, 60);
       }
       else if (key === 'desktoplyric') musicDesktopLyricToggle();
+      else if (key === 'nfcomment') nfToggle();
       else if (key === 'autohidetab') musicTabbarAutoHideToggle();
       else if (key === 'source') openMusicSourceSheet();
       else if (key === 'edit') openSongInfoSheet(musicCurrent(), null, {});
@@ -21916,6 +21920,170 @@
     bbhjSync();
     bbhjLoad();
   }
+  // ---------------- 网易云乐评：播放页随机浮层 ----------------
+  var NF_KEY = '511851-9212e5-aa4232-fed58f';
+  var NF_URL = 'https://api.xiaotuo.net/comment';
+  var NF_MIN_GAP = 45000;
+  var NF_MAX_GAP = 300000;
+  var NF_SHOW_MS = 5000;
+  var nfTimer = 0;
+  var nfHideTimer = 0;
+  var nfBusy = false;
+  var nfNode = null;
+
+  function nfReady() {
+    return !!(state && state.data && state.data.settings);
+  }
+
+  function nfOn() {
+    if (!nfReady()) return false;
+    return state.data.settings.nfComment !== false;
+  }
+
+  function nfPlayerVisible() {
+    if (state.tab !== 'music') return false;
+    if (state.musicPane !== 'player') return false;
+    if (!document.body.classList.contains('music-mode')) return false;
+    var view = musicView;
+    if (!view || !view.page) return false;
+    var root = view.page.page || view.page;
+    if (!root || !root.classList || typeof root.classList.contains !== 'function') return false;
+    return root.classList.contains('mp-page');
+  }
+
+  function nfRunning() {
+    if (!nfOn()) return false;
+    if (!nfPlayerVisible()) return false;
+    if (!(musicState.prepared && musicState.playing)) return false;
+    if (document.querySelector('.sheet.show')) return false;
+    return true;
+  }
+
+  function nfClearNode() {
+    clearTimeout(nfHideTimer);
+    nfHideTimer = 0;
+    var node = nfNode;
+    nfNode = null;
+    if (!node) return;
+    node.classList.remove('is-show');
+    setTimeout(function () {
+      if (node.parentNode) node.parentNode.removeChild(node);
+    }, 260);
+  }
+
+  function nfSchedule() {
+    clearTimeout(nfTimer);
+    nfTimer = 0;
+    if (!nfReady()) {
+      nfTimer = setTimeout(nfSchedule, 600);
+      return;
+    }
+    if (!nfOn()) return;
+    var gap = NF_MIN_GAP + Math.round(Math.random() * (NF_MAX_GAP - NF_MIN_GAP));
+    nfTimer = setTimeout(nfTick, gap);
+  }
+
+  function nfTick() {
+    nfTimer = 0;
+    if (nfRunning()) nfShow();
+    nfSchedule();
+  }
+
+  function nfFetchComment() {
+    var url = NF_URL + '?apikey=' + encodeURIComponent(NF_KEY);
+    return httpFetch('GET', url, '', '', { 'Accept': 'application/json' }, 15000).then(function (response) {
+      var body = response && response.body;
+      if (!body) return null;
+      var parsed;
+      try {
+        parsed = JSON.parse(body);
+      } catch (error) {
+        return null;
+      }
+      var data = parsed && parsed.data;
+      if (!data || !String(data.comment_content || '').trim()) return null;
+      return data;
+    });
+  }
+
+  function nfMetaText(item) {
+    var parts = [];
+    var nickname = String(item.comment_nickname || '').trim();
+    var title = String(item.title || item.album || '').trim();
+    var liked = Number(item.comment_liked_count);
+    if (nickname) parts.push(nickname);
+    if (title) parts.push('「' + title + '」');
+    if (liked > 0) parts.push(liked >= 10000 ? (Math.round(liked / 1000) / 10) + ' 万赞' : liked + ' 赞');
+    return parts.join(' · ');
+  }
+
+  function nfRender(item) {
+    var node = document.createElement('div');
+    node.className = 'nf-card';
+    node.setAttribute('role', 'status');
+    node.innerHTML = '<p class="nf-text">' + esc(String(item.comment_content || '').trim()) + '</p>' +
+      '<p class="nf-meta">' + esc(nfMetaText(item)) + '</p>';
+    document.body.appendChild(node);
+    nfNode = node;
+    node.addEventListener('click', function () { nfClearNode(); });
+    try {
+      if (typeof langApplyTree === 'function') langApplyTree(node);
+    } catch (error) { }
+    setTimeout(function () {
+      if (nfNode === node) node.classList.add('is-show');
+    }, 30);
+    nfHideTimer = setTimeout(function () {
+      if (nfNode === node) nfClearNode();
+    }, NF_SHOW_MS);
+  }
+
+  function nfShow() {
+    if (nfBusy || nfNode || !nfRunning()) return;
+    nfBusy = true;
+    nfFetchComment().then(function (item) {
+      nfBusy = false;
+      if (!item) return;
+      if (!nfRunning()) return;
+      nfRender(item);
+    }).catch(function () {
+      nfBusy = false;
+    });
+  }
+
+  function nfToggle() {
+    var next = !nfOn();
+    state.data.settings.nfComment = next;
+    persist();
+    if (next) {
+      nfSchedule();
+      toast('网易云乐评已开启');
+    } else {
+      clearTimeout(nfTimer);
+      nfTimer = 0;
+      nfClearNode();
+      toast('网易云乐评已关闭');
+    }
+  }
+
+  function nfBootstrap() {
+    nfSchedule();
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) {
+        clearTimeout(nfTimer);
+        nfTimer = 0;
+        nfClearNode();
+      } else {
+        nfSchedule();
+      }
+    });
+  }
+
+  function nfBootOnce() {
+    nfBootstrap();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', nfBootOnce);
+  else nfBootOnce();
+
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', function () { init(); langBootstrap(); bbhjEnter(); });
   } else {
