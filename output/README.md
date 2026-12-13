@@ -8,6 +8,13 @@ gitee.com/dingyiyun/Star-Pick
 浏览器状态下，点击[立即下载](https://gitee.com/dingyiyun/Star-Pick/raw/master/xingshiqutu-1.4.1.apk)
 
 1.4.1更新日志：
+**【新增】**
+- 在线搜索结果一次显示 30 首，底部「查看更多」继续翻下 30 首、可以连点累加，翻到底提示没有更多
+- 搜索结果头部和在线歌单详情页加了「全部播放」，点一下把当前这批歌整批加进播放列表并从第一首开始播
+
+**【修复】**
+- 修好选繁体后界面在简体与繁体之间反复闪烁的问题
+
 **【优化】**
 - 「宝贝回家」整张卡片都能点，用应用内置浏览器打开原始寻亲页面，右上角刷新仍只换一条信息
 
@@ -52,7 +59,7 @@ gitee.com/dingyiyun/Star-Pick
 | 项目 | 信息 |
 | --- | --- |
 | 当前版本 | 1.4.1 |
-| versionCode | 353 |
+| versionCode | 354 |
 | 包名 | `com.xingshiqutu.wyyl` |
 | 最低系统 | Android 7.0（API 24） |
 | 目标系统 | Android 15（API 35） |
@@ -241,7 +248,7 @@ output/xingshiqutu-<versionName>.apk
 {
   "force": "0",
   "version": "1.1.7",
-  "versionCode": 353,
+  "versionCode": 354,
   "content": "星拾取图 1.1.7 更新\n首次引导最后一步新增底部抽屉上拉全屏演示。\n授权卡片所有状态均显示边缘流光。\n公告弹窗改用 notes 作为公告文本。",
   "url": "https://gitee.com/dingyiyun/Star-Pick/raw/master/xingshiqutu-1.1.7.apk",
   "size": 219103,

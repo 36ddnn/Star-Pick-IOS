@@ -9662,3 +9662,11 @@ body.overlay-open .tab-hit-shield { display: none; }
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
 }
+
+/* 搜索结果 / 在线歌单详情的「全部播放」胶囊：沿用播放列表那颗的手感 */
+.ms-results-head { align-items: center; }
+.ms-results-head .ms-head-play { margin-left: auto; }
+.ms-list-head-row { display: flex; align-items: center; gap: 12px; }
+.ms-list-head-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.ms-list-head-copy strong { font-size: 16px; color: var(--ink); }
+.ms-list-head-copy small { font-size: 12px; color: var(--muted); }

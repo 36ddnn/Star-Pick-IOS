@@ -2,7 +2,7 @@
   'use strict';
 
   const APP_VERSION = "1.4.1";
-  var APP_VERSION_CODE = 353;
+  var APP_VERSION_CODE = 354;
   var REMOTE_BASE = 'https://gitee.com/dingyiyun/Star-Pick/raw/master';
   var REPO_PAGE = 'https://gitee.com/dingyiyun/Star-Pick';
   var API_BASE = 'https://api.videoparse.cn';
@@ -60,6 +60,11 @@
     {
       version: '1.4.1',
       notes: [
+        '【新增】',
+        '在线搜索结果一次显示 30 首，底部「查看更多」继续翻下 30 首、可以连点累加，翻到底提示没有更多',
+        '搜索结果头部和在线歌单详情页加了「全部播放」，点一下把当前这批歌整批加进播放列表并从第一首开始播',
+        '【修复】',
+        '修好选繁体后界面在简体与繁体之间反复闪烁的问题',
         '【优化】',
         '「宝贝回家」整张卡片都能点，用应用内置浏览器打开原始寻亲页面，右上角刷新仍只换一条信息',
         '【新增】',
@@ -10545,40 +10550,137 @@
       msSectionHtml('分类歌单', '<div class="ms-chips" id="msChips">' + chips + '</div><div class="ms-cards" id="msCat">' + msLoadingHtml() + '</div>');
   }
 
-  async function msRunSearch(body, keyword) {
-    var box = body.querySelector('#msResults');
-    if (!box) return;
-    var platform = msPlatformPref();
-    box.hidden = false;
-    box.innerHTML = '<div class="ms-results-head"><strong>「' + esc(keyword) + '」</strong><span>' + esc(onlinePlatformLabel(platform)) + '</span></div>' + msLoadingHtml();
+  // 在线搜索结果：一次 30 首，底部「查看更多」再取 30 首累加。
+  var msSearchState = { platform: '', keyword: '', page: 0, songs: [], seen: {}, busy: false, ended: false };
+
+  function msSearchHeadHtml(state) {
+    return '<div class="ms-results-head"><strong>「' + esc(state.keyword) + '」</strong>' +
+      '<span>' + esc(onlinePlatformLabel(state.platform)) + (state.songs.length ? ' · ' + state.songs.length + ' 首' : '') + '</span>' +
+      (state.songs.length
+        ? '<span class="music-pl-actions ms-head-play"><button class="music-pl-icon" type="button" data-ms-playall aria-label="全部播放" title="全部播放">' + icon('play', 'icon-14') + '</button></span>'
+        : '') +
+      '</div>';
+  }
+
+  function msSearchListHtml(state) {
+    var rows = state.songs.map(function (song, index) {
+      return msSongHtml(song, index);
+    }).join('');
+    var more = '';
+    if (!state.ended) {
+      more = '<button class="ms-more" type="button" data-ms-search-more' + (state.busy ? ' disabled' : '') + '>' +
+        (state.busy ? '正在加载…' : '查看更多') + '</button>';
+    }
+    return rows + more;
+  }
+
+  // 把当前结果整批塞进当前歌单（去重），再从第一首开始播。
+  async function msPlayAllSongs(platform, songs) {
+    var list = (Array.isArray(songs) ? songs : []).filter(Boolean);
+    if (!list.length) { toast('还没有歌曲'); return; }
+    if (onlineBlockWithoutLogin(platform)) return;
+    var target = musicListCurrent();
+    var pool = musicSongs(target.id);
+    var added = 0;
+    var firstEntry = null;
+    list.forEach(function (song) {
+      var dupKey = musicDupKey({ title: onlineClean(song.name || ''), artist: onlineClean(song.singer || '') });
+      var existed = null;
+      for (var i = 0; i < pool.length; i += 1) {
+        var cand = pool[i];
+        if (!cand || !cand.online) continue;
+        if (cand.online.platform !== song.platform) continue;
+        if (String(cand.online.id) === String(song.id) || (!!dupKey && musicDupKey(cand) === dupKey)) { existed = cand; break; }
+      }
+      if (!existed) {
+        existed = onlineEntryFor({ platform: song.platform, id: song.id, name: song.name, singer: song.singer, album: song.album || '' }, target.id);
+        playlistEntries().push(existed);
+        pool.push(existed);
+        added += 1;
+      }
+      if (!firstEntry) firstEntry = existed;
+    });
+    if (added) { persist(); musicRefresh(); }
+    if (!firstEntry) { toast('没有可播放的歌曲'); return; }
+    toast(added ? ('已加入 ' + added + ' 首，从第一首开始播放') : ('从「' + (target.name || '播放列表') + '」里的这一首开始播放'));
+    playEntry(firstEntry);
+  }
+
+  async function msSearchFetch(body, box, mode) {
+    var state = msSearchState;
+    if (state.busy) return;
+    var first = mode === 'new';
+    if (!first && state.ended) return;
+    state.busy = true;
+    if (first) {
+      state.page = 0;
+      state.songs = [];
+      state.seen = {};
+      state.ended = false;
+      msView.searchIndex = {};
+      box.hidden = false;
+      box.innerHTML = msSearchHeadHtml(state) + msLoadingHtml();
+    } else if (box) {
+      box.innerHTML = msSearchHeadHtml(state) + msSearchListHtml(state);
+    }
     try {
-      var label = onlinePlatformLabel(platform);
-      var list = await onlineSearchPlatform(platform, keyword);
-      if (!list.length) {
+      // 有的平台一页只给 20 条，这里按「每批 30 首」补齐；补齐后多出来的先退回去，
+      // 下次点「查看更多」再取，保证界面上的数字是整 30、60、90 这样累加。
+      var batch = 30;
+      var before = state.songs.length;
+      var attempts = 0;
+      while (state.songs.length < before + batch && attempts < 3 && !state.ended) {
+        state.page += 1;
+        attempts += 1;
+        var pageList = await onlineSearchPlatform(state.platform, state.keyword, state.page);
+        if (!pageList.length) { state.ended = true; break; }
+        pageList.forEach(function (item) {
+          var key = String(item.platform) + ':' + String(item.id);
+          if (state.seen[key]) return;
+          state.seen[key] = true;
+          state.songs.push({ platform: item.platform, id: item.id, name: item.name, singer: item.singer, album: item.album || '' });
+          msView.searchIndex[key] = state.songs[state.songs.length - 1];
+        });
+      }
+      if (state.songs.length > before + batch) {
+        var overflow = state.songs.splice(before + batch);
+        overflow.forEach(function (song) {
+          delete state.seen[String(song.platform) + ':' + String(song.id)];
+          delete msView.searchIndex[String(song.platform) + ':' + String(song.id)];
+        });
+      }
+      var added = state.songs.length - before;
+      state.busy = false;
+      if (!state.songs.length) {
         // 适配器抛错时不再显示成「没有找到歌曲」，避免平台失效被误当成搜不到。
-        var reason = onlineSearchErrors[platform] || '';
+        var reason = onlineSearchErrors[state.platform] || '';
+        var label = onlinePlatformLabel(state.platform);
         var tip = reason ? '「' + label + '」暂时不可用' : '没有找到歌曲';
-        msView.searchIndex = {};
-        box.innerHTML = '<div class="ms-results-head"><strong>「' + esc(keyword) + '」</strong><span>' + esc(label) + '</span></div>' + msErrorHtml(tip);
+        box.innerHTML = '<div class="ms-results-head"><strong>「' + esc(state.keyword) + '」</strong><span>' + esc(label) + '</span></div>' + msErrorHtml(tip);
         msRefreshOptionButtons(body);
         if (reason) toast(tip);
         msSyncPane();
         return;
       }
-      msView.searchIndex = {};
-      var rows = list.map(function (item, index) {
-        var song = { id: item.id, name: item.name, singer: item.singer, platform: platform };
-        msView.searchIndex[platform + ':' + item.id] = song;
-        return msSongHtml(song, index);
-      }).join('');
-      box.innerHTML = '<div class="ms-results-head"><strong>「' + esc(keyword) + '」</strong><span>' + esc(onlinePlatformLabel(platform)) + ' · ' + list.length + ' 首</span></div>' + rows;
+      box.innerHTML = msSearchHeadHtml(state) + msSearchListHtml(state);
       msRefreshOptionButtons(body);
       msSyncPane();
-      box.scrollIntoView({ block: 'start' });
+      if (first) box.scrollIntoView({ block: 'start' });
+      if (!first && !added && state.ended) toast('没有更多了');
     } catch (error) {
-      box.innerHTML = '<div class="ms-results-head"><strong>「' + esc(keyword) + '」</strong><span>' + esc(onlinePlatformLabel(platform)) + '</span></div>' + msErrorHtml('「' + onlinePlatformLabel(platform) + '」暂时不可用');
+      state.busy = false;
+      box.innerHTML = msSearchHeadHtml(state) + (state.songs.length ? msSearchListHtml(state) : msErrorHtml('「' + onlinePlatformLabel(state.platform) + '」暂时不可用'));
       msSyncPane();
     }
+  }
+
+  function msRunSearch(body, keyword) {
+    var box = body.querySelector('#msResults');
+    if (!box) return;
+    msSearchState.platform = msPlatformPref();
+    msSearchState.keyword = keyword;
+    msSearchState.busy = false;
+    return msSearchFetch(body, box, 'new');
   }
 
   // ---- 搜索页缓存：拉到的榜单 / 歌单先落本地，下次进来先用缓存秒开 ----
@@ -10801,6 +10903,14 @@
           }
           var card = event.target.closest('[data-ms-list]');
           if (card) { openMusicQqListPage(card.getAttribute('data-ms-list'), card.getAttribute('data-ms-name')); return; }
+          if (event.target.closest('[data-ms-playall]')) {
+            msPlayAllSongs(msSearchState.platform, msSearchState.songs);
+            return;
+          }
+          if (event.target.closest('[data-ms-search-more]')) {
+            msSearchFetch(body, body.querySelector('#msResults'), 'more');
+            return;
+          }
           var addBtn = event.target.closest('[data-ms-add]');
           if (addBtn) {
             // 加号在行按钮里面，先拦下来，别让它冒泡成「播放这首」
@@ -10905,7 +11015,10 @@
         function head(readyTotal) {
           var count = songs.length;
           var suffix = readyTotal && readyTotal > count ? ' / ' + readyTotal : '';
-          return '<div class="ms-list-head"><strong>' + esc(name || '歌单') + '</strong><small>' + count + suffix + ' 首</small></div>';
+          var playAll = count
+            ? '<span class="music-pl-actions ms-head-play"><button class="music-pl-icon" type="button" data-ms-list-playall aria-label="全部播放" title="全部播放">' + icon('play', 'icon-14') + '</button></span>'
+            : '';
+          return '<div class="ms-list-head"><div class="ms-list-head-row"><span class="ms-list-head-copy"><strong>' + esc(name || '歌单') + '</strong><small>' + count + suffix + ' 首</small></span>' + playAll + '</div></div>';
         }
 
         function restHtml(busy) {
@@ -10993,6 +11106,7 @@
         body.addEventListener('click', function (event) {
           var empty = event.target.closest('.ms-empty');
           if (empty) { load(); return; }
+          if (event.target.closest('[data-ms-list-playall]')) { msPlayAllSongs('tx', songs.slice()); return; }
           if (event.target.closest('[data-ms-more]')) { loadMore(); return; }
           var addBtn = event.target.closest('[data-ms-add]');
           if (addBtn) {
@@ -11637,7 +11751,7 @@
 
   // 统一搜索适配层：平台适配器只负责「请求 + 归一化成统一 song 对象」，
   // 分页、重试、去重、错误归类、字段清洗都收在这一层，换平台只需要加一条适配器。
-  var ONLINE_SEARCH_PAGE_SIZE = 20;
+  var ONLINE_SEARCH_PAGE_SIZE = 30;
   var onlineSearchErrors = {};
 
   var ONLINE_SEARCH_ADAPTERS = [
