@@ -284,6 +284,16 @@ try {
         </button>
       </div>
       <p class="legal"><svg class="icon icon-14"><use href="#i-info"></use></svg>仅用于学习，请勿商用。请下载24小时内彻底删除内容。</p>
+
+      <div class="subkey" id="subKeyRow" hidden>
+        <label class="subkey-label" for="subKeyInput">API Key</label>
+        <input class="subkey-input" id="subKeyInput" type="text" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="填写你的 API Key">
+      </div>
+
+      <div class="subnote" id="subNote" hidden>
+        <p class="subnote-text">付费接口，普通用户无免费额度，付费金额计算格式为：时长10分钟为计量1，1计量约14948Token，按照GPT-6 Luna便宜的模型计算百万token输出需要0.50美金，约3.345人民币，也就是1计量需要大约0.05（未计算输入token），充值需至少充值50起步；需要如需开通权限请联系开发者。</p>
+        <button class="linkish" id="subGroupBtn" type="button">进入微信群</button>
+      </div>
     </section>
 
     <div id="resultArea" class="result-area" aria-live="polite"></div>

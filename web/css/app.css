@@ -9684,3 +9684,13 @@ body.is-lyric-view .scroll-jump {
 .sub-para { margin: 0; font-size: 14px; line-height: 1.7; color: var(--ink); }
 .sub-actions { margin-top: 16px; }
 .ms-opt-row.sub-seg span { font-weight: 400; font-size: 14px; color: var(--ink); }
+/* 字幕解析：API Key 与付费说明 */
+.subkey { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+.subkey[hidden] { display: none; }
+.subkey-label { flex: none; font-size: 13px; color: var(--muted); }
+.subkey-input { flex: 1; min-width: 0; height: 40px; padding: 0 12px; border: 0; border-radius: 10px; background: var(--surface-2); color: var(--ink); font-size: 14px; }
+.subkey-input:focus { outline: none; box-shadow: inset 0 0 0 2px var(--accent-soft); }
+.subnote { margin-top: 12px; }
+.subnote[hidden] { display: none; }
+.subnote-text { margin: 0; font-size: 12px; line-height: 1.6; color: var(--muted); }
+.linkish { margin-top: 8px; padding: 0; border: 0; background: none; color: var(--accent); font-size: 13px; font-weight: 600; }

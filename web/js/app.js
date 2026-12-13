@@ -2,7 +2,7 @@
   'use strict';
 
   const APP_VERSION = "1.4.1";
-  var APP_VERSION_CODE = 359;
+  var APP_VERSION_CODE = 360;
   var REMOTE_BASE = 'https://gitee.com/dingyiyun/Star-Pick/raw/master';
   var REPO_PAGE = 'https://gitee.com/dingyiyun/Star-Pick';
   var API_BASE = 'https://api.videoparse.cn';
@@ -61,7 +61,7 @@
       version: '1.4.1',
       notes: [
         '【新增】',
-        '解析页新增「字幕解析」模式：标题右侧的下拉可在「默认模式 / 字幕解析」之间切换，字幕模式下按钮变成「提取字幕」，提交后按句切分成段落显示，支持一键复制、分段复制，并提示自行确认版权后再使用',
+        '解析页「字幕解析」模式重做：接口换成短视频文案提取接口，API Key 由用户自己填写并本地保存，未填 Key 会提示；字幕模式下会显示付费说明与「进入微信群」按钮（点开是群二维码），提取结果按句分段显示，支持一键复制、分段复制',
         '在线搜索结果一次显示 30 首，底部「查看更多」继续翻下 30 首、可以连点累加，翻到底提示没有更多',
         '搜索结果头部和在线歌单详情页加了「全部播放」，点一下把当前这批歌整批加进播放列表并从第一首开始播',
         '【修复】',
@@ -491,6 +491,7 @@
         msSource: 'platform',
         lang: 'zh-Hant',
       parseMode: 'default',
+    subtitleKey: '',
         msCache: { at: 0, rec: [], hot: [], newest: [], cat: {} },
         onlineSourceKey: '',
         playQuality: 'auto',
@@ -799,6 +800,7 @@
       base.settings.msSource = input.settings.msSource === 'config' ? 'config' : 'platform';
       base.settings.lang = input.settings.lang === 'zh-Hans' ? 'zh-Hans' : 'zh-Hant';
     base.settings.parseMode = input.settings.parseMode === 'subtitle' ? 'subtitle' : 'default';
+    base.settings.subtitleKey = typeof input.settings.subtitleKey === 'string' ? input.settings.subtitleKey.trim().slice(0, 200) : '';
       // 搜索页缓存（榜单 / 歌单）也跟着存档，冷启动先拿它铺首屏
       var msCacheRaw = input.settings.msCache;
       if (isObject(msCacheRaw)) {
@@ -1144,6 +1146,7 @@
       if (button.dataset.oldHtml) button.innerHTML = button.dataset.oldHtml;
       button.disabled = false;
       delete button.dataset.oldHtml;
+      if (button.id === 'parseBtn' && typeof refreshParseModeLabel === 'function') refreshParseModeLabel();
     }
   }
 
@@ -20768,8 +20771,36 @@
     return { ok: false, free: false };
   }
 
-  var SUBTITLE_API = 'https://api.xiaotuo.net/query';
-  var SUBTITLE_KEY = 'e5db28-2047c7-ab16ee-7747e8';
+  var SUBTITLE_API = 'https://api.xiaotuo.net/submit';
+  var SUBTITLE_ERRORS = {
+    100: '还没填写 API Key',
+    101: 'API Key 无效，或没有绑定这个接口',
+    102: '当前 IP 不在白名单里',
+    103: '需要先完成实名认证',
+    104: '需要先完成企业认证',
+    105: '接口暂不可用',
+    106: '余额不足，请先充值',
+    107: '订阅已到期',
+    108: '套餐次数已用完，请先充值',
+    109: '账号已被禁用',
+    110: '当前 IP 已被禁止',
+    111: '需要开通会员',
+    112: '重复请求，请稍后再试',
+    113: '需要先绑定邮箱',
+    114: '今日额度已用完，明天再试',
+    115: '积分不足，请先充值',
+    130: '缺少 APP_ID',
+    131: '缺少 APP_SECRET',
+    132: 'APP_ID 无效或已禁用',
+    133: 'APP_SECRET 错误',
+    400: '缺少 url 参数',
+    10005: '请求过于频繁，请稍后再试',
+    10006: '今日免费次数已用完',
+    20001: '上游请求失败',
+    20002: '上游请求超时',
+    20003: '上游返回异常',
+    20004: '上游已返回但扣费失败'
+  };
   var PARSE_MODES = [
     { key: 'default', label: '默认模式' },
     { key: 'subtitle', label: '字幕解析' }
@@ -20787,14 +20818,26 @@
     return PARSE_MODES[0].label;
   }
 
+  function subtitleKey() {
+    var key = state.data && state.data.settings ? state.data.settings.subtitleKey : '';
+    return String(key || '').trim();
+  }
+
   function refreshParseModeLabel() {
     if (dom.parseBtn) dom.parseBtn.disabled = false;
+    var subtitle = parseModeKey() === 'subtitle';
     var label = document.getElementById('parseModeLabel');
     if (label) label.textContent = parseModeLabel(parseModeKey());
-    var btnLabel = parseModeKey() === 'subtitle' ? '提取字幕' : '开始解析';
-    var text = document.getElementById('parseBtnText');
-    if (text) text.textContent = btnLabel;
-    else if (dom.parseBtn) dom.parseBtn.innerHTML = icon('arrow-right') + '<span id="parseBtnText">' + btnLabel + '</span>';
+    var btnLabel = subtitle ? '提取字幕' : '开始解析';
+    if (dom.parseBtn && !dom.parseBtn.disabled) {
+      dom.parseBtn.innerHTML = icon('arrow') + '<span id="parseBtnText">' + btnLabel + '</span>';
+    }
+    var keyRow = document.getElementById('subKeyRow');
+    if (keyRow) keyRow.hidden = !subtitle;
+    var note = document.getElementById('subNote');
+    if (note) note.hidden = !subtitle;
+    var keyInput = document.getElementById('subKeyInput');
+    if (keyInput && subtitle && document.activeElement !== keyInput) keyInput.value = subtitleKey();
   }
 
   function openParseModeSheet() {
@@ -20812,19 +20855,10 @@
     });
   }
 
-  function subtitleSegments(data) {
-    var out = [];
-    var list = data && data.segments;
-    if (Array.isArray(list)) {
-      list.forEach(function (seg) {
-        var text = String((seg && seg.text) || '').trim();
-        if (text) out.push(text);
-      });
-    }
-    if (out.length) return out;
-    var raw = String((data && data.text) || '').trim();
-    if (!raw) return [];
-    var parts = raw.match(/[^。！？!?；;\n]+[。！？!?；;]?/g) || [raw];
+  function subtitleSegments(raw) {
+    var text = String(raw || '').trim();
+    if (!text) return [];
+    var parts = text.match(/[^。！？!?；;\n]+[。！？!?；;]?/g) || [text];
     var merged = [];
     var buffer = '';
     parts.forEach(function (part) {
@@ -20838,6 +20872,69 @@
     });
     if (buffer) merged.push(buffer);
     return merged;
+  }
+
+  function subtitleTextOf(node) {
+    if (!node) return '';
+    if (typeof node === 'string') return node;
+    if (Array.isArray(node)) {
+      var joined = node.map(function (item) { return subtitleTextOf(item); }).filter(Boolean).join('');
+      return joined;
+    }
+    if (typeof node === 'object') {
+      var keys = ['text', 'content', 'transcript', 'subtitle', 'subtitles', 'caption', 'full_text', 'result', 'output', 'md', 'summary'];
+      for (var i = 0; i < keys.length; i += 1) {
+        var value = node[keys[i]];
+        if (typeof value === 'string' && value.trim()) return value.trim();
+      }
+    }
+    return '';
+  }
+
+  function subtitleSegmentList(data) {
+    var out = [];
+    var keys = ['segments', 'subtitles', 'lines', 'captions', 'sentences', 'items', 'list', 'paragraphs'];
+    for (var i = 0; i < keys.length; i += 1) {
+      var list = data && data[keys[i]];
+      if (!Array.isArray(list) || !list.length) continue;
+      list.forEach(function (item) {
+        if (typeof item === 'string') {
+          var text = item.trim();
+          if (text) out.push(text);
+          return;
+        }
+        if (!item || typeof item !== 'object') return;
+        var value = String(item.text || item.content || item.subtitle || item.line || '').trim();
+        if (value) out.push(value);
+      });
+      if (out.length) return out;
+    }
+    return out;
+  }
+
+  function subtitlePayload(json) {
+    var root = json && typeof json === 'object' ? json : {};
+    var data = root.data;
+    if (!data || typeof data !== 'object') data = root.result && typeof root.result === 'object' ? root.result : root;
+    var title = String(data.title || data.name || data.video_title || data.desc || root.title || '').trim();
+    var segments = subtitleSegmentList(data);
+    var raw = subtitleTextOf(data);
+    if (!segments.length && raw) segments = subtitleSegments(raw);
+    if (!raw && segments.length) raw = segments.join('\n');
+    return { title: title, raw: raw, segments: segments };
+  }
+
+  function subtitleErrorText(json, responseText) {
+    var root = json && typeof json === 'object' ? json : null;
+    if (root) {
+      var code = Number(root.code || root.status_code || 0);
+      var msg = String(root.msg || root.message || '').trim();
+      if (SUBTITLE_ERRORS[code]) return SUBTITLE_ERRORS[code] + (msg ? '（' + msg + '）' : '');
+      if (msg) return msg;
+    }
+    var plain = String(responseText || '').trim();
+    if (plain && plain.length < 160) return plain;
+    return '字幕提取失败';
   }
 
   function openSubtitleSegmentSheet(segments) {
@@ -20864,7 +20961,7 @@
     });
   }
 
-  function renderSubtitleResult(data, segments) {
+  function renderSubtitleResult(payload, segments) {
     var chars = 0;
     segments.forEach(function (item) { chars += item.length; });
     var paras = segments.map(function (item) {
@@ -20872,7 +20969,7 @@
     }).join('');
     dom.resultArea.innerHTML = '<div class="result-card">' +
       '<div class="result-head">' + icon('lyrics') + '字幕文案</div>' +
-      '<h3 class="result-title">' + esc(String(data.title || '未命名文案')) + '</h3>' +
+      '<h3 class="result-title">' + esc(String(payload.title || '未命名文案')) + '</h3>' +
       '<p class="result-meta">共 ' + segments.length + ' 段 · ' + chars + ' 字</p>' +
       '<div class="sub-body">' + paras + '</div>' +
       '<div class="action-row sub-actions">' +
@@ -20897,21 +20994,29 @@
   }
 
   async function runSubtitleParse(url, input) {
+    var key = subtitleKey();
+    if (!key) {
+      toast('请先填写字幕接口的 API Key');
+      var keyInput = document.getElementById('subKeyInput');
+      if (keyInput) keyInput.focus();
+      return;
+    }
     state.busy = true;
     setButtonBusy(dom.parseBtn, true, '提取中');
     showParsingOverlay('正在提取字幕');
     try {
-      var endpoint = SUBTITLE_API + '?apikey=' + encodeURIComponent(SUBTITLE_KEY) + '&url=' + encodeURIComponent(url);
-      var response = await httpRequest('GET', endpoint, '', '', { 'Accept': 'application/json' }, 60000);
-      var json = safeJson(responseText(response), null);
-      if (!json || Number(json.code) !== 200 || !json.data) {
-        throw new Error((json && (json.message || json.msg)) || '字幕提取失败');
+      var endpoint = SUBTITLE_API + '?url=' + encodeURIComponent(url) + '&apikey=' + encodeURIComponent(key);
+      var response = await httpRequest('GET', endpoint, '', '', { 'Accept': 'application/json' }, 120000);
+      var raw = responseText(response);
+      var json = safeJson(raw, null);
+      if (json && Number(json.code) && Number(json.code) !== 200) {
+        throw new Error(subtitleErrorText(json, raw));
       }
-      var segments = subtitleSegments(json.data);
-      if (!segments.length) throw new Error('没有可用的字幕文案');
-      renderSubtitleResult(json.data, segments);
+      var payload = subtitlePayload(json);
+      if (!payload.segments.length) throw new Error('接口没有返回字幕文案');
+      renderSubtitleResult(payload, payload.segments);
       addLog('success');
-      addRecord({ input: input, url: url, success: true, title: String(json.data.title || '字幕解析') });
+      addRecord({ input: input, url: url, success: true, title: String(payload.title || '字幕解析') });
       persist();
       toast('字幕已提取');
     } catch (error) {
@@ -22087,6 +22192,19 @@
     dom.parseBtnText = $('#parseBtnText');
     dom.parseModeBtn = $('#parseModeBtn');
     if (dom.parseModeBtn) dom.parseModeBtn.addEventListener('click', openParseModeSheet);
+    var subKeyInput = $('#subKeyInput');
+    if (subKeyInput) {
+      subKeyInput.addEventListener('input', function () {
+        state.data.settings.subtitleKey = String(subKeyInput.value || '').trim();
+        persistSoon();
+      });
+      subKeyInput.addEventListener('change', function () {
+        state.data.settings.subtitleKey = String(subKeyInput.value || '').trim();
+        persist();
+      });
+    }
+    var subGroupBtn = $('#subGroupBtn');
+    if (subGroupBtn) subGroupBtn.addEventListener('click', openGroupChatDialog);
     refreshParseModeLabel();
     dom.pasteBtn = $('#pasteBtn');
     dom.clearBtn = $('#clearBtn');
@@ -22166,6 +22284,9 @@
       return;
     }
     state.offlineOnly = !!gateReason;
+    refreshParseModeLabel();
+    setTimeout(refreshParseModeLabel, 1200);
+    setTimeout(refreshParseModeLabel, 3600);
     bindBaseEvents();
     bindScrollJump();
     bindLongPressCopy();
