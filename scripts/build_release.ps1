@@ -1,7 +1,7 @@
-# 生成 output 里的发行版本文件夹：APK 主程序 + 本版更新日志
+# 生成 output\发行版本 里的发行内容：APK 主程序 + 本版更新日志（平铺，不带版本子目录）
 # 用法：powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build_release.ps1
 #   - 读取根目录 latest.json 拿版本号、更新点、大小、SHA-256
-#   - 产物：output\发行版\<版本>\
+#   - 产物（都在 output\发行版本\）：
 #       xingshiqutu-<版本>.apk    安装包本体（同名同内容，用于上传仓库）
 #       更新日志-<版本>.md        本版更新日志（人读版）
 
@@ -23,8 +23,7 @@ if ($apkItem.Length -ne [int64]$latest.size -or $sha -ne ([string]$latest.sha256
 }
 
 # ---------- 发行版本文件夹 ----------
-$releaseDir = Join-Path (Join-Path $out '发行版') $ver
-if (Test-Path $releaseDir) { Remove-Item $releaseDir -Recurse -Force }
+$releaseDir = Join-Path $out '发行版本'
 New-Item -ItemType Directory -Path $releaseDir -Force | Out-Null
 
 # ---------- 更新日志 ----------
@@ -58,7 +57,10 @@ $logPath = Join-Path $releaseDir ("更新日志-{0}.md" -f $ver)
 $apkOut = Join-Path $releaseDir ("xingshiqutu-{0}.apk" -f $ver)
 Copy-Item $apk $apkOut -Force
 
-# 清理旧产物：output 根目录不再放更新日志，也不再出 zip / 一键安装包
+# ---------- 清理旧产物 ----------
+# 旧命名的「发行版」目录、output 根目录里的更新日志、zip、一键安装 bat、_stage_* 临时目录都不再保留
+$legacyDir = Join-Path $out '发行版'
+if (Test-Path $legacyDir) { Remove-Item $legacyDir -Recurse -Force }
 foreach ($stale in @(
   (Join-Path $out ("更新日志-{0}.md" -f $ver)),
   (Join-Path $out ("xingshiqutu-{0}.zip" -f $ver)),

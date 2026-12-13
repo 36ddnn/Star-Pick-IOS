@@ -120,7 +120,7 @@ xingshiqutu/
 │  └─ git_snapshot.ps1             # 本地提交
 ├─ output/
 │  ├─ xingshiqutu-<版本>.apk        # 构建产出的安装包
-│  ├─ 发行版/<版本>/                 # 发行版本文件夹（直接上传仓库）
+│  ├─ 发行版本/                      # 发行版本文件夹（直接上传仓库）
 │  │  ├─ xingshiqutu-<版本>.apk      # 安装包本体
 │  │  └─ 更新日志-<版本>.md           # 本版更新日志
 │  ├─ latest.json
