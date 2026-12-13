@@ -2,7 +2,7 @@
   'use strict';
 
   const APP_VERSION = "1.4.0";
-  var APP_VERSION_CODE = 333;
+  var APP_VERSION_CODE = 334;
   var REMOTE_BASE = 'https://gitee.com/dingyiyun/Star-Pick/raw/master';
   var REPO_PAGE = 'https://gitee.com/dingyiyun/Star-Pick';
   var API_BASE = 'https://api.videoparse.cn';
@@ -70,13 +70,18 @@
         '修复播放列表点击后无法正常播放问题',
         '修复歌词在线搜索问题',
         '修复K歌双槽推进问题',
+        '修复底栏遮挡页面与抽屉控件、导致点不到的问题',
+        '修复音乐搜索页无法滚动、歌单歌名乱码的问题',
         '【安全兼容】',
         '修复远程调试隐私暴露问题',
         '修复http注入泄露隐私问题',
         '【更改】',
         '芸芸平台登录时优先展示PhoneUA',
+        '音乐页底栏随页签切换为「列表 / 搜索」',
+        '播放列表顶部不再显示搜索框',
         '【新增】',
         '迷你播放条',
+        '音乐搜索页：为你推荐、热播榜、最新榜与分类歌单',
         '星拾Windows端（https://gitee.com/dingyiyun/star-pick-pc）',
         '用户可以在Windows电脑使用星拾软件，目前还未发布，项目已建立'
       ]

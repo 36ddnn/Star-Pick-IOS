@@ -6,7 +6,7 @@ if (!changelogMatch) throw new Error('CHANGELOG not found');
 const firstEntry = changelogMatch[1].match(/version: '([^']+)',\s*notes: \[([\s\S]*?)\]/);
 if (!firstEntry) throw new Error('CHANGELOG entry not found');
 const version = firstEntry[1];
-const versionCode = '333'
+const versionCode = '334'
 
 // 更新日志：直接取应用内 CHANGELOG 第一条，改日志只改 app.js 一处
 const notes = firstEntry[2].split('\n').map(function (line) {
@@ -15,7 +15,7 @@ const notes = firstEntry[2].split('\n').map(function (line) {
 }).filter(Boolean);
 if (!notes.length) throw new Error('notes empty');
 
-const tpl = readFileSync('D:/Desktop/README.md', 'utf8');
+const tpl = readFileSync('scripts/README.template.md', 'utf8');
 let out = tpl;
 
 out = out.split('{' + '版本号}').join(version);
