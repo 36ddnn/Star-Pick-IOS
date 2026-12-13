@@ -5315,6 +5315,7 @@ html[data-theme="dark"][data-accent="sand"] { --accent: #D6B98A; --accent-soft: 
 
 /* 液态玻璃：这些实心强调面改成半透明白 + 背景模糊，做成毛玻璃；细条（进度、光标）仍用 --accent 实色，免得在浅底上消失 */
 html[data-accent="glass"] .button.primary,
+html[data-accent="glass"] .ms-search-go,
 html[data-accent="glass"] .tab-liquid,
 html[data-accent="glass"] .cache-item.is-selected .cache-check,
 html[data-accent="glass"] .tour-dot.is-active,
@@ -5330,6 +5331,7 @@ html[data-accent="glass"] .music-swipe-pin {
   backdrop-filter: blur(18px) saturate(170%);
 }
 html[data-theme="dark"][data-accent="glass"] .button.primary,
+html[data-theme="dark"][data-accent="glass"] .ms-search-go,
 html[data-theme="dark"][data-accent="glass"] .tab-liquid,
 html[data-theme="dark"][data-accent="glass"] .cache-item.is-selected .cache-check,
 html[data-theme="dark"][data-accent="glass"] .tour-dot.is-active,
@@ -9480,11 +9482,17 @@ body.music-landscape .mp-land:not(.is-rotated) { padding-left: 48px; box-sizing:
 .music-pl-list.is-empty { min-height: 58vh; justify-content: center; align-items: center; padding-bottom: calc(var(--safe-bottom) + 96px); }
 .music-pl-list.is-empty > .music-empty { flex: 0 0 auto; padding: 0; }
 .ms-wrap { display: flex; flex-direction: column; gap: 24px; padding: 8px 16px calc(var(--safe-bottom) + 96px); }
-.ms-searchbar { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 12px; border-radius: 10px; background: var(--surface-2); }
-.ms-search-icon { display: inline-flex; color: var(--muted); }
-.ms-searchbar input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; color: var(--ink); font-size: 13px; }
+.ms-searchbar { display: flex; align-items: center; gap: 4px; height: 44px; padding: 0 6px 0 4px; border-radius: 10px; background: var(--surface-2); }
+.ms-pf { display: inline-flex; align-items: center; gap: 2px; max-width: 96px; min-width: 44px; height: 30px; padding: 0 4px 0 8px; border: 0; border-radius: 6px; background: var(--surface); color: var(--ink); font-size: 12.5px; font-weight: 600; }
+.ms-pf:active { background: var(--accent-soft); }
+.ms-pf-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ms-pf-text.is-off { color: var(--muted); }
+.ms-pf .icon { flex: none; color: var(--muted); transform: rotate(90deg); }
+.ms-searchbar input { flex: 1; min-width: 0; height: 100%; padding: 0 4px; border: 0; outline: 0; background: transparent; color: var(--ink); font-size: 13px; }
 .ms-searchbar input::placeholder { color: var(--muted); }
-.ms-search-go { height: 32px; padding: 0 12px; border: 0; border-radius: 6px; background: var(--accent); color: var(--on-accent); font-size: 13px; font-weight: 600; }
+.ms-search-go { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 8px; background: var(--accent); color: var(--on-accent, #fff); }
+.ms-search-go .icon { color: inherit; }
+.ms-search-go:active { opacity: .82; }
 .ms-sec { display: flex; flex-direction: column; gap: 12px; }
 .ms-sec-head { display: flex; align-items: baseline; justify-content: space-between; }
 .ms-sec-head h3 { margin: 0; font-size: 16px; font-weight: 600; color: var(--ink); }
@@ -9533,17 +9541,24 @@ body.music-landscape .mp-land:not(.is-rotated) { padding-left: 48px; box-sizing:
 .toast{max-width:calc(100% - 32px)}
 
 /* 音乐搜索：平台与播放来源选择 */
-.ms-opts{display:flex;gap:8px;padding:8px 16px 0;flex-wrap:wrap}
-.ms-opt{height:36px;padding:0 12px;border-radius:18px;background:var(--soft);color:var(--ink);font-size:13px;font-weight:600}
-.ms-opt:active{background:var(--soft-2)}
 .ms-results{padding:8px 16px 0}
 .ms-results[hidden]{display:none}
 .ms-results-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:12px 0 4px;color:var(--muted);font-size:13px}
 .ms-results-head strong{color:var(--ink);font-size:15px;font-weight:700}
 .ms-opt-sheet{display:flex;flex-direction:column}
+.ms-opt-title{margin:16px 0 4px;color:var(--muted);font-size:12px;font-weight:600}
+.ms-opt-title:first-child{margin-top:0}
 .ms-opt-row{min-height:52px;display:flex;align-items:center;justify-content:space-between;padding:0 4px;font-size:15px;color:var(--ink);text-align:left;background:none}
 .ms-opt-row.is-on{color:var(--accent);font-weight:700}
 .ms-opt-row.is-on::after{content:'✓';font-size:15px}
+.ms-opt-row .icon{color:var(--muted)}
+.ms-opt-import{color:var(--accent)}
+.ms-opt-import .icon{color:inherit}
+.ms-import{display:flex;flex-direction:column;gap:8px}
+.ms-cfg-input{width:100%;min-height:160px;padding:12px;border:0;border-radius:10px;background:var(--surface-2);color:var(--ink);font:13px/1.7 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;resize:vertical;outline:none}
+.ms-cfg-input:focus{box-shadow:0 0 0 2px var(--accent-line)}
+.ms-import-actions{display:flex;gap:8px;width:100%}
+.ms-import-actions .button{flex:1}
 
 /* ---------------- 抽屉 / 弹窗与底部标签栏的层级适配（2026-12-13） ----------------
    底栏 .tabbar 的 z-index 是 9999、透明 .tab-hit-shield 是 9998，都压在 .sheet-root(140) 之上：

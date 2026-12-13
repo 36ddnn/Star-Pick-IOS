@@ -3734,6 +3734,44 @@ public class MainActivity extends Activity {
       });
     }
 
+    // 用户在「其他配置」抽屉里直接粘贴配置内容时，把文本落成音源文件，
+    // 省掉「先存成文件再去文件选择器里找」这一步。key 命名规则与文件导入保持一致。
+    @JavascriptInterface
+    public void writeSoundSource(final String id, final String name, final String text) {
+      final String requestId = id == null ? "" : id;
+      final String label = name == null ? "" : name.trim();
+      final String body = text == null ? "" : text;
+      io.execute(new Runnable() {
+        @Override public void run() {
+          JSONObject out;
+          File target = null;
+          try {
+            String content = body.startsWith("\uFEFF") ? body.substring(1) : body;
+            if (content.trim().isEmpty()) throw new IOException("配置内容是空的");
+            if (content.length() > 4 * 1024 * 1024) throw new IOException("配置内容超过 4MB");
+            String key = "s" + System.currentTimeMillis() + "-" + (int) (Math.random() * 900 + 100);
+            target = new File(soundDir(), key + ".js");
+            OutputStream stream = new FileOutputStream(target);
+            try {
+              stream.write(content.getBytes(StandardCharsets.UTF_8));
+            } finally {
+              try { stream.close(); } catch (Exception ignored) { }
+            }
+            String display = label.isEmpty() ? "播放来源" : label.replaceAll("(?i)\\.js$", "");
+            out = new JSONObject();
+            out.put("ok", true);
+            out.put("key", key);
+            out.put("name", display);
+            out.put("size", target.length());
+            out.put("at", content.trim().startsWith("@"));
+          } catch (Exception error) {
+            if (target != null && target.isFile()) target.delete();
+            out = fail(error.getMessage() == null ? "保存播放来源失败" : error.getMessage());
+          }
+          emit(requestId, out);
+        }
+      });
+    }
     @JavascriptInterface
     public void platformLogin(final String id, final String url, final String hostsJson, final String title) {
       final String requestId = id == null ? "" : id;

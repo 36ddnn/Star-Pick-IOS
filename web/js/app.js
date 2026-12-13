@@ -2,7 +2,7 @@
   'use strict';
 
   const APP_VERSION = "1.4.1";
-  var APP_VERSION_CODE = 343;
+  var APP_VERSION_CODE = 344;
   var REMOTE_BASE = 'https://gitee.com/dingyiyun/Star-Pick/raw/master';
   var REPO_PAGE = 'https://gitee.com/dingyiyun/Star-Pick';
   var API_BASE = 'https://api.videoparse.cn';
@@ -71,7 +71,10 @@
         '平台选择处会标记当前不可用的平台，接口恢复后自动清除',
         '抽屉里有可切换的控件时（歌词模式、EQ 等），高度会重新测量，不再留空白或被切掉',
         '修复部分在线平台歌名 / 歌手里出现「\\u0026」这类转义字面量、直接显示成怪字符的问题',
-        '播放列表页和音乐搜索页也显示迷你播放条，翻歌、搜歌时能直接暂停或继续'
+        '播放列表页和音乐搜索页也显示迷你播放条，翻歌、搜歌时能直接暂停或继续',
+        '搜索栏重排：搜索按钮改为跟随主题配色的图标按钮，搜索平台与播放来源收进左侧一颗按钮，点开即可切换',
+        '「其他配置」里可以直接粘贴配置内容导入播放来源，也可以继续从文件选择',
+        '修复搜索平台与播放来源的选择重启后丢失的问题'
       ]
     },
     {
@@ -730,6 +733,11 @@
       if (channel === 'file') channel = '';
     if (['tx', 'wy', 'kw', 'kg', 'mg'].indexOf(channel) >= 0) base.settings.onlineChannel = channel;
       base.settings.onlineSourceKey = String(input.settings.onlineSourceKey || '').replace(/[^A-Za-z0-9_-]/g, '');
+      // 搜索平台 / 播放来源也要跨冷启动保留：normalizeData 只搬布尔值和白名单字段，
+      // 这两个字符串不在白名单里，之前一重启就退回「球球 + 音乐平台」。
+      var msPlatform = String(input.settings.msPlatform || '');
+      if (['tx', 'wy', 'kw', 'kg', 'mg'].indexOf(msPlatform) >= 0) base.settings.msPlatform = msPlatform;
+      base.settings.msSource = input.settings.msSource === 'config' ? 'config' : 'platform';
       var quality = String(input.settings.playQuality || '');
       if (['auto', 'master', 'flac', '320k', '128k'].indexOf(quality) >= 0) base.settings.playQuality = quality;
       var effect = String(input.settings.soundEffect || '');
@@ -10030,12 +10038,20 @@
   }
 
   function msPlatformPref() {
-    var key = musicSettings().msPlatform;
+    var key = msPrefs().msPlatform;
     for (var i = 0; i < ONLINE_PLATFORMS.length; i += 1) if (ONLINE_PLATFORMS[i].key === key) return key;
     return 'tx';
   }
 
-  function msSourcePref() { return musicSettings().msSource === 'config' ? 'config' : 'platform'; }
+  // 搜索平台 / 播放来源存在 settings 里（默认值也在那儿），早期版本误写进 music，这里兼容读一次。
+  function msPrefs() {
+    var settings = state.data.settings || (state.data.settings = {});
+    var legacy = state.data.music || {};
+    if (!settings.msPlatform) settings.msPlatform = legacy.msPlatform || 'tx';
+    if (!settings.msSource) settings.msSource = legacy.msSource || 'platform';
+    return settings;
+  }
+  function msSourcePref() { return msPrefs().msSource === 'config' ? 'config' : 'platform'; }
 
   function msOptionLabel(kind) {
     if (kind === 'source') return msSourcePref() === 'config' ? '其他配置' : '音乐平台';
@@ -10050,13 +10066,173 @@
     syncMusicTabLabels();
   }
 
+  // 左侧那颗平台按钮同时承载「搜索平台」和「播放来源」两个设置，点开一个抽屉就能改完。
   function msRefreshOptionButtons(root) {
     if (!root) return;
-    var pf = root.querySelector('[data-ms-platform]');
-    var src = root.querySelector('[data-ms-source]');
-    // 上一次搜索若适配器报错，平台胶囊直接标「不可用」，不用等再搜一次才知道。
-    if (pf) pf.textContent = '平台：' + msOptionLabel('platform') + (onlineSearchErrors[msPlatformPref()] ? '（不可用）' : '');
-    if (src) src.textContent = '来源：' + msOptionLabel('source');
+    var pf = root.querySelector('.ms-pf-text');
+    if (!pf) return;
+    var dead = !!onlineSearchErrors[msPlatformPref()];
+    pf.textContent = msOptionLabel('platform') + (dead ? '（不可用）' : '');
+    pf.classList.toggle('is-off', dead);
+  }
+
+  function msSourceName(item) {
+    if (!item) return '';
+    return String(item.alias || item.name || '播放来源');
+  }
+
+  function msOptionsSheetHtml() {
+    var platformRows = ONLINE_PLATFORMS.map(function (item) {
+      var dead = !!onlineSearchErrors[item.key];
+      return '<button class="ms-opt-row' + (item.key === msPlatformPref() ? ' is-on' : '') + '" type="button" data-ms-pick-platform="' + item.key + '">' +
+        '<span>' + esc(item.label) + (dead ? '（不可用）' : '') + '</span></button>';
+    }).join('');
+    var count = onlineSources().length;
+    return '<div class="ms-opt-sheet">' +
+      '<p class="ms-opt-title">搜索平台</p>' + platformRows +
+      '<p class="ms-opt-title">播放来源</p>' +
+      '<button class="ms-opt-row' + (msSourcePref() === 'platform' ? ' is-on' : '') + '" type="button" data-ms-pick-source="platform"><span>音乐平台</span></button>' +
+      '<button class="ms-opt-row' + (msSourcePref() === 'config' ? ' is-on' : '') + '" type="button" data-ms-pick-source="config"><span>其他配置' + (count ? '（' + count + '）' : '') + '</span></button>' +
+      '</div>';
+  }
+
+  function openMsOptionsSheet(root) {
+    var sheet = openSheet({ title: '搜索设置', body: msOptionsSheetHtml() });
+    sheet.body.addEventListener('click', function (event) {
+      var pfPick = event.target.closest('[data-ms-pick-platform]');
+      if (pfPick) {
+        msPrefs().msPlatform = pfPick.getAttribute('data-ms-pick-platform');
+        persistSoon();
+        sheet.close();
+        msRefreshOptionButtons(root);
+        return;
+      }
+      var srcPick = event.target.closest('[data-ms-pick-source]');
+      if (!srcPick) return;
+      if (srcPick.getAttribute('data-ms-pick-source') === 'platform') {
+        msPrefs().msSource = 'platform';
+        persistSoon();
+        sheet.close();
+        msRefreshOptionButtons(root);
+        return;
+      }
+      sheet.close();
+      openMsConfigSheet(root);
+    });
+  }
+
+  // 选了「其他配置」后：有已导入的就让人挑一个，没有就直接进导入，不在中间插一句空状态说明。
+  function openMsConfigSheet(root) {
+    var list = onlineSources();
+    var current = onlineCurrentSource();
+    var rows = list.map(function (item) {
+      var on = msSourcePref() === 'config' && current && current.key === item.key;
+      return '<button class="ms-opt-row' + (on ? ' is-on' : '') + '" type="button" data-ms-pick-config="' + esc(item.key) + '">' +
+        '<span>' + esc(msSourceName(item)) + '</span></button>';
+    }).join('');
+    var sheet = openSheet({
+      title: '其他配置',
+      body: '<div class="ms-opt-sheet">' + rows +
+        '<button class="ms-opt-row ms-opt-import" type="button" data-ms-import-config><span>导入其他配置</span>' + icon('plus', 'icon-16') + '</button>' +
+        '</div>'
+    });
+    sheet.body.addEventListener('click', function (event) {
+      var pick = event.target.closest('[data-ms-pick-config]');
+      if (pick) {
+        var key = pick.getAttribute('data-ms-pick-config');
+        state.data.settings.onlineSourceKey = key;
+        msPrefs().msSource = 'config';
+        persistSoon();
+        sheet.close();
+        msRefreshOptionButtons(root);
+        musicRefresh();
+        msSyncPane();
+        var picked = null;
+        for (var i = 0; i < list.length; i += 1) if (list[i].key === key) picked = list[i];
+        toast('播放来源：' + msSourceName(picked));
+        return;
+      }
+      if (event.target.closest('[data-ms-import-config]')) {
+        sheet.close();
+        openMsImportSheet(root);
+      }
+    });
+  }
+
+  // 粘贴进来的配置没有文件名，取内容里第一行有意义的文字当名字，取不到就退回「粘贴的配置」。
+  function msConfigName(text) {
+    var lines = String(text || '').split(/\r?\n/);
+    for (var i = 0; i < lines.length && i < 12; i += 1) {
+      var line = lines[i].replace(/^\s*(\/\/+|\/\*+|\*+)\s*/, '').replace(/\*\/\s*$/, '').trim();
+      if (!line) continue;
+      if (line.length > 18) line = line.slice(0, 18);
+      return line;
+    }
+    return '粘贴的配置';
+  }
+
+  // 导入配置：既能选文件，也能直接把配置内容粘进来，粘完存成音源文件。
+  function openMsImportSheet(root) {
+    var body = document.createElement('div');
+    body.className = 'ms-import';
+    body.innerHTML = '<textarea class="ms-cfg-input" id="msCfgText" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="把配置内容粘贴到这里"></textarea>';
+    var footer = document.createElement('div');
+    footer.className = 'ms-import-actions';
+    var fromFile = document.createElement('button');
+    fromFile.type = 'button';
+    fromFile.className = 'button';
+    fromFile.textContent = '选择文件';
+    var save = document.createElement('button');
+    save.type = 'button';
+    save.className = 'button primary';
+    save.textContent = '保存';
+    footer.appendChild(fromFile);
+    footer.appendChild(save);
+    var sheet = openSheet({ title: '导入其他配置', body: body, footer: footer });
+    var input = body.querySelector('#msCfgText');
+    setTimeout(function () { try { input.focus(); } catch (error) {} }, 60);
+
+    fromFile.addEventListener('click', function () {
+      sheet.close();
+      onlineImportSource().then(function () {
+        msPrefs().msSource = 'config';
+        persistSoon();
+        msRefreshOptionButtons(root);
+      });
+    });
+
+    save.addEventListener('click', async function () {
+      var text = String(input.value || '');
+      if (!text.trim()) {
+        toast('先粘贴配置内容');
+        return;
+      }
+      save.disabled = true;
+      var saved = null;
+      try {
+        saved = await nativeAsync('writeSoundSource', [msConfigName(text), text], null, 60000);
+      } catch (error) {
+        saved = null;
+      }
+      save.disabled = false;
+      if (!saved || !saved.ok) {
+        toast((saved && saved.error) || '导入失败');
+        return;
+      }
+      var list = state.data.settings.soundSources;
+      if (!Array.isArray(list)) list = state.data.settings.soundSources = [];
+      list.push({ key: saved.key, name: String(saved.name || '粘贴的配置').slice(0, 24), size: Number(saved.size) || 0, at: saved.at === true, addedAt: Date.now() });
+      state.data.settings.onlineSourceKey = saved.key;
+      msPrefs().msSource = 'config';
+      delete lxHosts[saved.key];
+      delete lxSourceFailAt[saved.key];
+      persist();
+      sheet.close();
+      msRefreshOptionButtons(root);
+      musicRefresh();
+      msSyncPane();
+      toast('已导入配置');
+    });
   }
 
   function msPageHtml() {
@@ -10064,13 +10240,12 @@
       return '<button class="ms-chip' + (cat.id === msView.cat ? ' is-on' : '') + '" type="button" data-ms-cat="' + cat.id + '">' + esc(cat.name) + '</button>';
     }).join('');
     return '<div class="ms-searchbar">' +
-        '<span class="ms-search-icon">' + icon('search', 'icon-18') + '</span>' +
+        '<button class="ms-pf" type="button" data-ms-options aria-label="搜索平台与播放来源">' +
+          '<span class="ms-pf-text">' + esc(msOptionLabel('platform')) + '</span>' +
+          icon('chevron', 'icon-14') +
+        '</button>' +
         '<input id="msSearchInput" type="search" placeholder="搜索歌曲、歌手" autocomplete="off" enterkeyhint="search" aria-label="搜索歌曲、歌手">' +
-        '<button class="ms-search-go" type="button" data-ms-go>搜索</button>' +
-      '</div>' +
-      '<div class="ms-opts">' +
-        '<button class="ms-opt" type="button" data-ms-platform>平台：' + esc(msOptionLabel('platform')) + '</button>' +
-        '<button class="ms-opt" type="button" data-ms-source>来源：' + esc(msOptionLabel('source')) + '</button>' +
+        '<button class="ms-search-go" type="button" data-ms-go aria-label="搜索">' + icon('search', 'icon-18') + '</button>' +
       '</div>' +
       '<div class="ms-results" id="msResults" hidden></div>' +
       msSectionHtml('为你推荐', '<div class="ms-cards" id="msRec">' + msLoadingHtml() + '</div>') +
@@ -10151,41 +10326,8 @@
             onlinePlay(indexed || { platform: songPlatform, id: songId, name: song.getAttribute('data-ms-title'), singer: song.getAttribute('data-ms-singer'), album: '' });
             return;
           }
-          var platformBtn = event.target.closest('[data-ms-platform]');
-          if (platformBtn) {
-            var pfSheet = openSheet({
-              title: '搜索平台',
-              body: '<div class="ms-opt-sheet">' + ONLINE_PLATFORMS.map(function (item) {
-                return '<button class="ms-opt-row' + (item.key === msPlatformPref() ? ' is-on' : '') + '" type="button" data-ms-pick-platform="' + item.key + '">' + esc(item.label) + '</button>';
-              }).join('') + '</div>'
-            });
-            pfSheet.body.addEventListener('click', function (ev2) {
-              var pick = ev2.target.closest('[data-ms-pick-platform]');
-              if (!pick) return;
-              musicSettings().msPlatform = pick.getAttribute('data-ms-pick-platform');
-              persistSoon();
-              pfSheet.close();
-              msRefreshOptionButtons(body);
-            });
-            return;
-          }
-          var sourceBtn = event.target.closest('[data-ms-source]');
-          if (sourceBtn) {
-            var srcSheet = openSheet({
-              title: '播放来源',
-              body: '<div class="ms-opt-sheet">' +
-                '<button class="ms-opt-row' + (msSourcePref() === 'platform' ? ' is-on' : '') + '" type="button" data-ms-pick-source="platform">音乐平台</button>' +
-                '<button class="ms-opt-row' + (msSourcePref() === 'config' ? ' is-on' : '') + '" type="button" data-ms-pick-source="config">其他配置（已导入的播放来源）</button>' +
-                '</div>'
-            });
-            srcSheet.body.addEventListener('click', function (ev3) {
-              var pick = ev3.target.closest('[data-ms-pick-source]');
-              if (!pick) return;
-              musicSettings().msSource = pick.getAttribute('data-ms-pick-source');
-              persistSoon();
-              srcSheet.close();
-              msRefreshOptionButtons(body);
-            });
+          if (event.target.closest('[data-ms-options]')) {
+            openMsOptionsSheet(body);
             return;
           }
           if (event.target.closest('[data-ms-go]')) {
