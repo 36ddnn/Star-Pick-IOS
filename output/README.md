@@ -153,9 +153,15 @@ xingshiqutu/
 │  ├─ __test.html                  # 仅浏览器测试使用，不打包
 │  └─ icons/
 ├─ scripts/
-│  └─ build_apk.ps1
-├─ output/                        # 每次发版的交付物
-│  ├─ xingshiqutu-1.4.1.apk
+│  ├─ build_apk.ps1                # 出安装包
+│  ├─ build_release.ps1            # 出发布 zip、一键安装 zip、更新日志
+│  ├─ make_readme.mjs              # 同步两份 README
+│  └─ git_snapshot.ps1             # 本地提交
+├─ output/
+│  ├─ xingshiqutu-<版本>.apk        # 安装包本体
+│  ├─ xingshiqutu-<版本>.zip        # 发布包（APK + latest.json + README + 更新日志）
+│  ├─ xingshiqutu-<版本>-一键安装.zip  # 解压后双击 安装-<版本>.bat
+│  ├─ 更新日志-<版本>.md             # 本版更新日志
 │  ├─ latest.json
 │  └─ README.md
 └─ .secrets/                       # 签名文件，禁止提交
