@@ -1,23 +1,39 @@
 <div align="center">
 
-# 星拾取图
+# 星拾
 
-<img src="android/res/mipmap-xxxhdpi/ic_launcher.png" width="128" />
+<img src="ic_launcher.png" width="128" />
 
 ![版本](https://img.shields.io/badge/版本-1.4.1-2f6bff?style=flat-square)
 ![平台](https://img.shields.io/badge/Android-7.0%2B-3ddc84?style=flat-square)
 ![体积](https://img.shields.io/badge/安装包-约%201.85%20MB-6b6f76?style=flat-square)
 ![语言](https://img.shields.io/badge/Java%20%2B%20WebView-原生-b07219?style=flat-square)
 
-**短视频解析、字幕提取，外加一个能听歌的本地播放器**
+**短视频解析，外加一个能听歌的本地播放器**
 
-[特性](#特性) · [快速开始](#快速开始) · [使用指南](#使用指南) · [项目结构](#项目结构) · [常见问题](#常见问题)
+[特性](#特性) · [快速开始](#快速开始) · [使用指南](#使用指南) · [项目结构](#项目结构) · [常见问题](#常见问题)· [立即下载](#下载)
 
 </div>
 
 ---
+<div align="center">
 
-点击下载：[最新发行版](https://gitee.com/dingyiyun/Star-Pick/raw/master/xingshiqutu-1.4.1.apk)
+# 版本选择
+[![Windows](https://img.shields.io/badge/Windows-EXE-blue?style=for-the-badge)](https://gitee.com/dingyiyun/star-pick-pc)
+[![Android](https://img.shields.io/badge/Android-APK(当前)-green?style=for-the-badge)](https://gitee.com/dingyiyun/Star-Pick)
+
+
+</div>
+
+<div align="center">
+
+## 下载
+[![下载](https://img.shields.io/badge/下载-最新版-28a745?style=for-the-badge)](https://gitee.com/dingyiyun/Star-Pick/raw/master/xingshiqutu-1.4.1.apk)
+[![发行版](https://img.shields.io/badge/发行版-Release-25b364?style=for-the-badge)](https://gitee.com/dingyiyun/Star-Pick/releases/tag/v1.4.1)
+[![Android](https://img.shields.io/badge/下载-APK-green?style=for-the-badge)](https://gitee.com/dingyiyun/Star-Pick/releases/download/v1.4.1/xingshiqutu-1.4.1.apk)
+
+</div>
+
 
 ## 这是什么
 

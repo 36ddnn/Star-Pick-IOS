@@ -32,6 +32,9 @@ out = out.replace(
   '├─ output/                        # 每次发版的交付物\n│  ├─ xingshiqutu-' + version + '.apk\n│  ├─ latest.json\n│  └─ README.md'
 );
 
+// 统一成 CRLF，跟模板保持一致（生成结果的字节数才稳定）
+out = out.replace(/\r?\n/g, '\r\n');
+
 if (out.includes('<' + 'version>') || out.includes('<' + 'content>') || out.includes('{' + '版本号}')) {
   throw new Error('placeholder left');
 }
