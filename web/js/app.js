@@ -2,7 +2,7 @@
   'use strict';
 
   const APP_VERSION = "1.4.1";
-  var APP_VERSION_CODE = 356;
+  var APP_VERSION_CODE = 357;
   var REMOTE_BASE = 'https://gitee.com/dingyiyun/Star-Pick/raw/master';
   var REPO_PAGE = 'https://gitee.com/dingyiyun/Star-Pick';
   var API_BASE = 'https://api.videoparse.cn';
@@ -67,6 +67,7 @@
         '修好选繁体后界面在简体与繁体之间反复闪烁的问题',
         '歌词页改成纯净全屏：底部标签栏和右下角回到顶部按钮不再压在上面，收起歌词后自动复原',
         '网易云乐评卡片换成深色底白字，单张停留时间改成 30 秒',
+        '播放没有封面（显示默认图标）或没有歌词的歌曲时，会自动用歌名 + 歌手去平台上找一条最接近的，把封面转成图片数据、歌词存进本地记录，下次播放直接就有；找不到会隔 10 分钟再试，不会反复请求',
         '【优化】',
         '「宝贝回家」整张卡片都能点，用应用内置浏览器打开原始寻亲页面，右上角刷新仍只换一条信息',
         '【新增】',
@@ -8258,6 +8259,7 @@
   function musicRender() {
     var page = musicView.page;
     if (!page) return;
+    try { musicAutoFill(musicCurrent()); } catch (error) { }
     page.body.innerHTML = musicPageHtml(musicCurrent());
     musicBind(page.body);
     musicVideoSlot();
@@ -12952,6 +12954,147 @@
     }
   }
 
+  /* 播放时自动补封面 / 歌词：默认封面（没有 cover）或没有歌词的歌曲，
+     用「歌名 + 歌手」去平台搜一条最像的，把封面转成 data URL、歌词落到条目上，
+     跟着本地 data.json 一起存下来，下次进来直接有。 */
+  var musicAutoFillState = { key: '', busy: false };
+  var MUSIC_AUTOFILL_RETRY = 10 * 60 * 1000;
+
+  function musicAutoFillKey(entry) {
+    if (!entry) return '';
+    return String(entry.id || '') + '|' + String(entry.title || entry.name || '') + '|' + String(entry.artist || '');
+  }
+
+  function musicAutoFillNeed(entry) {
+    if (!entry) return false;
+    if (!String(entry.title || entry.name || '').trim()) return false;
+    if (entry.video) return false;
+    var needCover = !entry.cover;
+    var needLyric = !String(entry.lyrics || '');
+    return needCover || needLyric;
+  }
+
+  function musicAutoFillNorm(text) {
+    return String(text || '').toLowerCase().replace(/[\s\-_()（）\[\]【】·.,，、'"!！?？:：;；/\\]/g, '');
+  }
+
+  function musicAutoFillPick(list, name, artist) {
+    var target = musicAutoFillNorm(name);
+    var targetArtist = musicAutoFillNorm(artist);
+    var best = null;
+    var bestScore = 0;
+    (list || []).forEach(function (item) {
+      var norm = musicAutoFillNorm(item && item.name);
+      if (!norm) return;
+      var score = 0;
+      if (target && norm === target) score = 3;
+      else if (target && (norm.indexOf(target) >= 0 || target.indexOf(norm) >= 0)) score = 1;
+      if (!score) return;
+      if (targetArtist && musicAutoFillNorm(item.singer).indexOf(targetArtist) >= 0) score += 2;
+      if (String(item.cover || '').trim()) score += 0.5;
+      if (score > bestScore) {
+        bestScore = score;
+        best = item;
+      }
+    });
+    return best;
+  }
+
+  async function musicAutoFill(entry) {
+    if (!musicAutoFillNeed(entry)) return;
+    if (musicAutoFillState.busy) return;
+    var key = musicAutoFillKey(entry);
+    if (musicAutoFillState.key === key) return;
+    var tried = Number(entry.fillTry) || 0;
+    if (tried && Date.now() - tried < MUSIC_AUTOFILL_RETRY) return;
+    musicAutoFillState.busy = true;
+    musicAutoFillState.key = key;
+    entry.fillTry = Date.now();
+    persistSoon();
+    try {
+      var name = String(entry.title || entry.name || '');
+      var artist = String(entry.artist || '');
+      var needCover = !entry.cover;
+      var hadCover = false;
+      if (needCover && entry.coverRemote) {
+        var localData = '';
+        try { localData = await onlineCoverData(entry.coverRemote); } catch (error) { localData = ''; }
+        if (localData) {
+          entry.cover = localData;
+          hadCover = true;
+          needCover = false;
+        }
+      }
+      if (hadCover && !musicAutoFillNeed(entry)) {
+        persist();
+        musicRefresh();
+        return;
+      }
+      var keyword = (name + ' ' + artist).trim();
+      var platforms = ['wy', 'tx', 'kw', 'kg', 'mg'];
+      var hit = null;
+      for (var i = 0; i < platforms.length && !hit; i += 1) {
+        var list = null;
+        try { list = await onlineSearchPlatform(platforms[i], keyword, 1); } catch (error) { list = null; }
+        hit = musicAutoFillPick(list, name, artist);
+      }
+      if (!hit) return;
+      var probe = {
+        online: { platform: hit.platform, id: hit.id, albumId: hit.albumId || '' },
+        name: name,
+        artist: artist
+      };
+      var changed = false;
+      if (!entry.cover && !entry.video) {
+        var remote = String(hit.cover || '').trim();
+        if (!remote && hit.platform === 'wy') {
+          try { remote = String(await onlineWyCover(hit.id) || '').trim(); } catch (error) { remote = ''; }
+        }
+        if (!remote) {
+          try { remote = String(await onlinePlatformCover(probe) || '').trim(); } catch (error) { remote = ''; }
+        }
+        if (!remote) {
+          for (var pi = 0; pi < platforms.length && !remote; pi += 1) {
+            if (platforms[pi] === hit.platform) continue;
+            var altList = null;
+            try { altList = await onlineSearchPlatform(platforms[pi], keyword, 1); } catch (error) { altList = null; }
+            var altHit = musicAutoFillPick(altList, name, artist);
+            if (altHit && String(altHit.cover || '').trim()) remote = String(altHit.cover).trim();
+          }
+        }
+        if (remote) {
+          var data = await onlineCoverData(remote);
+          if (data) {
+            entry.cover = data;
+            changed = true;
+          }
+          if (!entry.coverRemote) entry.coverRemote = String(remote).slice(0, 500);
+        }
+      }
+      if (!String(entry.lyrics || '')) {
+        var lyric = String(await onlinePlatformLyric(probe) || '');
+        if (lyric && /\[\d{1,2}:\d{1,2}/.test(lyric)) {
+          entry.lyrics = lyric.slice(0, MUSIC_LYRICS_LIMIT);
+          changed = true;
+        }
+        if (!String(entry.lyricsTrans || '')) {
+          var trans = String(await onlinePlatformTranslation(probe) || '');
+          if (trans && /\[\d{1,2}:\d{1,2}/.test(trans)) entry.lyricsTrans = trans.slice(0, MUSIC_LYRICS_LIMIT);
+        }
+      }
+      if (!changed) return;
+      persist();
+      musicRefresh();
+      if (entry.id === musicState.trackId) {
+        try {
+          if (Native && Native.musicLyricTrack) Native.musicLyricTrack(String(entry.lyrics || ''), 0, String(entry.lyricsTrans || ''));
+        } catch (error) { }
+      }
+    } catch (error) {
+    } finally {
+      musicAutoFillState.busy = false;
+    }
+  }
   async function lxHostGet(source) {
     var host = lxHosts[source.key];
     if (host) return host;
