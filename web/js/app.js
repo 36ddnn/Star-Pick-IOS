@@ -2,7 +2,7 @@
   'use strict';
 
   const APP_VERSION = "1.4.1";
-  var APP_VERSION_CODE = 360;
+  var APP_VERSION_CODE = 361;
   var REMOTE_BASE = 'https://gitee.com/dingyiyun/Star-Pick/raw/master';
   var REPO_PAGE = 'https://gitee.com/dingyiyun/Star-Pick';
   var API_BASE = 'https://api.videoparse.cn';
@@ -22500,16 +22500,19 @@
     bbhjSync();
     bbhjLoad();
   }
-  // ---------------- 网易云乐评：播放页随机浮层 ----------------
+  // ---------------- 网易云乐评：播放页顶部堆叠翻牌（每 10 秒一张） ----------------
   var NF_KEY = '511851-9212e5-aa4232-fed58f';
   var NF_URL = 'https://api.xiaotuo.net/comment';
-  var NF_MIN_GAP = 45000;
-  var NF_MAX_GAP = 300000;
-  var NF_SHOW_MS = 30000;
-  var nfTimer = 0;
-  var nfHideTimer = 0;
+  var NF_ROTATE_MS = 10000;
+  var NF_MAX_CARDS = 3;
+  var NF_MUTE_MS = 60000;
+  var nfHeart = 0;
   var nfBusy = false;
-  var nfNode = null;
+  var nfStack = null;
+  var nfCards = [];
+  var nfLastPush = 0;
+  var nfShown = false;
+  var nfMuteUntil = 0;
 
   function nfReady() {
     return !!(state && state.data && state.data.settings);
@@ -22522,6 +22525,7 @@
 
   function nfPlayerVisible() {
     if (state.tab !== 'music') return false;
+    if (document.body.classList.contains('is-lyric-view')) return false;
     if (!document.body.classList.contains('music-mode')) return false;
     var view = musicView;
     if (!view || !view.page) return false;
@@ -22538,34 +22542,94 @@
     return true;
   }
 
-  function nfClearNode() {
-    clearTimeout(nfHideTimer);
-    nfHideTimer = 0;
-    var node = nfNode;
-    nfNode = null;
-    if (!node) return;
-    node.classList.remove('is-show');
-    setTimeout(function () {
-      if (node.parentNode) node.parentNode.removeChild(node);
-    }, 260);
+  function nfEnsureStack() {
+    if (nfStack && nfStack.parentNode) return nfStack;
+    nfStack = document.createElement('div');
+    nfStack.id = 'nfStack';
+    nfStack.setAttribute('role', 'status');
+    nfStack.setAttribute('aria-live', 'polite');
+    document.body.appendChild(nfStack);
+    nfCards = [];
+    return nfStack;
   }
 
-  function nfSchedule() {
-    clearTimeout(nfTimer);
-    nfTimer = 0;
-    if (!nfReady()) {
-      nfTimer = setTimeout(nfSchedule, 600);
-      return;
+  function nfLayout() {
+    for (var i = 0; i < nfCards.length; i++) {
+      var node = nfCards[i];
+      node.style.zIndex = String(30 - i);
+      node.style.scale = i === 0 ? '1' : String(Math.max(0.9, 1 - i * 0.05));
+      node.style.opacity = i === 0 ? '1' : String(Math.max(0.24, 0.55 - i * 0.16));
     }
-    if (!nfOn()) return;
-    var gap = NF_MIN_GAP + Math.round(Math.random() * (NF_MAX_GAP - NF_MIN_GAP));
-    nfTimer = setTimeout(nfTick, gap);
   }
 
-  function nfTick() {
-    nfTimer = 0;
-    if (nfRunning()) nfShow();
-    nfSchedule();
+  function nfClearStack() {
+    var stack = nfStack;
+    if (!stack) { nfCards = []; return; }
+    stack.classList.remove('is-show');
+    nfShown = false;
+    var dead = nfCards;
+    nfCards = [];
+    setTimeout(function () {
+      for (var i = 0; i < dead.length; i++) {
+        if (dead[i].parentNode) dead[i].parentNode.removeChild(dead[i]);
+      }
+    }, 280);
+  }
+
+  function nfDismiss() {
+    nfMuteUntil = Date.now() + NF_MUTE_MS;
+    nfClearStack();
+    nfLastPush = 0;
+  }
+
+  function nfCardHtml(item) {
+    var avatar = String(item.comment_avatar_url || '').trim();
+    var avatarHtml = avatar
+      ? '<img src="' + esc(avatar) + '" alt="" loading="lazy">'
+      : icon('user', 'icon-14');
+    return '<span class="nf-avatar">' + avatarHtml + '</span>' +
+      '<span class="nf-body">' +
+      '<span class="nf-text"></span>' +
+      '<span class="nf-meta"></span>' +
+      '</span>';
+  }
+
+  function nfPush(item) {
+    if (!item) return;
+    var stack = nfEnsureStack();
+    var node = document.createElement('div');
+    node.className = 'nf-card nf-flip-in';
+    node.innerHTML = nfCardHtml(item);
+    var textEl = node.querySelector('.nf-text');
+    var metaEl = node.querySelector('.nf-meta');
+    if (textEl) textEl.textContent = String(item.comment_content || '').trim();
+    if (metaEl) metaEl.textContent = nfMetaText(item);
+    node.addEventListener('click', nfDismiss);
+    stack.insertBefore(node, stack.firstChild);
+    nfCards.unshift(node);
+    while (nfCards.length > NF_MAX_CARDS) {
+      var old = nfCards.pop();
+      if (old && old.parentNode) old.parentNode.removeChild(old);
+    }
+    nfLayout();
+    if (!stack.classList.contains('is-show')) {
+      stack.classList.add('is-show');
+      nfShown = true;
+    }
+    try {
+      if (typeof langApplyTree === 'function') langApplyTree(node);
+    } catch (error) { }
+  }
+
+  function nfMetaText(item) {
+    var parts = [];
+    var nickname = String(item.comment_nickname || '').trim();
+    var title = String(item.title || item.album || '').trim();
+    var liked = Number(item.comment_liked_count);
+    if (nickname) parts.push(nickname);
+    if (title) parts.push('「' + title + '」');
+    if (liked > 0) parts.push(liked >= 10000 ? (Math.round(liked / 1000) / 10) + ' 万赞' : liked + ' 赞');
+    return parts.join(' · ');
   }
 
   function nfFetchComment() {
@@ -22585,53 +22649,37 @@
     });
   }
 
-  function nfMetaText(item) {
-    var parts = [];
-    var nickname = String(item.comment_nickname || '').trim();
-    var title = String(item.title || item.album || '').trim();
-    var liked = Number(item.comment_liked_count);
-    if (nickname) parts.push(nickname);
-    if (title) parts.push('「' + title + '」');
-    if (liked > 0) parts.push(liked >= 10000 ? (Math.round(liked / 1000) / 10) + ' 万赞' : liked + ' 赞');
-    return parts.join(' · ');
-  }
-
-  function nfRender(item) {
-    var node = document.createElement('div');
-    node.className = 'nf-card';
-    node.setAttribute('role', 'status');
-    node.innerHTML = '<p class="nf-text">' + esc(String(item.comment_content || '').trim()) + '</p>' +
-      '<p class="nf-meta">' + esc(nfMetaText(item)) + '</p>';
-    document.body.appendChild(node);
-    nfNode = node;
-    node.addEventListener('click', function () { nfClearNode(); });
-    try {
-      if (typeof langApplyTree === 'function') {
-        langApplyTree(node);
-        setTimeout(function () {
-          try { langApplyTree(node); } catch (error) { }
-        }, 0);
-      }
-    } catch (error) { }
-    setTimeout(function () {
-      if (nfNode === node) node.classList.add('is-show');
-    }, 30);
-    nfHideTimer = setTimeout(function () {
-      if (nfNode === node) nfClearNode();
-    }, NF_SHOW_MS);
-  }
-
-  function nfShow() {
-    if (nfBusy || nfNode || !nfRunning()) return;
+  function nfSpin() {
+    if (nfBusy) return;
     nfBusy = true;
     nfFetchComment().then(function (item) {
       nfBusy = false;
       if (!item) return;
       if (!nfRunning()) return;
-      nfRender(item);
+      if (Date.now() < nfMuteUntil) return;
+      nfPush(item);
     }).catch(function () {
       nfBusy = false;
     });
+  }
+
+  function nfHeartbeat() {
+    if (!nfReady()) return;
+    var now = Date.now();
+    if (!nfRunning() || now < nfMuteUntil) {
+      if (nfShown) nfClearStack();
+      nfLastPush = 0;
+      return;
+    }
+    if (!nfLastPush) {
+      nfLastPush = now;
+      nfSpin();
+      return;
+    }
+    if (now - nfLastPush >= NF_ROTATE_MS) {
+      nfLastPush = now;
+      nfSpin();
+    }
   }
 
   function nfToggle() {
@@ -22639,25 +22687,23 @@
     state.data.settings.nfComment = next;
     persist();
     if (next) {
-      nfSchedule();
+      nfMuteUntil = 0;
+      nfLastPush = 0;
       toast('网易云乐评已开启');
     } else {
-      clearTimeout(nfTimer);
-      nfTimer = 0;
-      nfClearNode();
+      nfClearStack();
+      nfLastPush = 0;
       toast('网易云乐评已关闭');
     }
   }
 
   function nfBootstrap() {
-    nfSchedule();
+    clearInterval(nfHeart);
+    nfHeart = setInterval(nfHeartbeat, 1000);
     document.addEventListener('visibilitychange', function () {
       if (document.hidden) {
-        clearTimeout(nfTimer);
-        nfTimer = 0;
-        nfClearNode();
-      } else {
-        nfSchedule();
+        nfClearStack();
+        nfLastPush = 0;
       }
     });
   }
