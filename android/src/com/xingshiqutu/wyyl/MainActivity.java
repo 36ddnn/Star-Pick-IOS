@@ -2741,6 +2741,10 @@ public class MainActivity extends Activity {
   }
 
   private static String readAll(InputStream input, int maxBytes) throws IOException {
+    return readAll(input, maxBytes, null);
+  }
+
+  private static String readAll(InputStream input, int maxBytes, String contentType) throws IOException {
     BufferedInputStream buffered = new BufferedInputStream(input);
     ByteArrayOutputStream output = new ByteArrayOutputStream();
     byte[] buffer = new byte[8192];
@@ -2751,7 +2755,26 @@ public class MainActivity extends Activity {
       if (total > maxBytes) throw new IOException("response too large");
       output.write(buffer, 0, read);
     }
-    return output.toString("UTF-8");
+    byte[] bytes = output.toByteArray();
+    String utf8 = new String(bytes, StandardCharsets.UTF_8);
+    if (utf8.indexOf('\uFFFD') < 0) return utf8;
+    String charset = null;
+    if (contentType != null) {
+      String low = contentType.toLowerCase(Locale.ROOT);
+      int at = low.indexOf("charset=");
+      if (at >= 0) {
+        charset = low.substring(at + 8).trim();
+        int semi = charset.indexOf(';');
+        if (semi >= 0) charset = charset.substring(0, semi);
+        charset = charset.replace("\"", "").trim();
+      }
+    }
+    try {
+      if (charset != null && !charset.isEmpty() && !charset.startsWith("utf")) return new String(bytes, charset);
+      return new String(bytes, "GBK");
+    } catch (Exception error) {
+      return new String(bytes, "GBK");
+    }
   }
 
     private static final long MUSIC_PACK_MAX = 80L * 1024L * 1024L;
@@ -6109,7 +6132,7 @@ public class MainActivity extends Activity {
       }
       int status = conn.getResponseCode();
       InputStream input = status >= 400 ? conn.getErrorStream() : conn.getInputStream();
-      String text = input == null ? "" : readAll(input, MAX_HTTP_BYTES);
+      String text = input == null ? "" : readAll(input, MAX_HTTP_BYTES, conn.getContentType());
       long date = conn.getHeaderFieldDate("Date", 0L);
       out.put("ok", true);
       out.put("status", status);

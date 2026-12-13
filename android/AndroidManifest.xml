@@ -1,7 +1,7 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.xingshiqutu.wyyl"
-    android:versionCode="320"
+    android:versionCode="330"
     android:versionName="1.4.0">
 
     <uses-permission android:name="android.permission.INTERNET" />
@@ -61,7 +61,7 @@
     </queries>
 
     <application
-        android:allowBackup="false"
+    android:allowBackup="false"
         android:fullBackupContent="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@mipmap/ic_launcher"
@@ -130,6 +130,7 @@
             android:grantUriPermissions="true" />
     </application>
 </manifest>
+
 
 
 

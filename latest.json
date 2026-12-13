@@ -1,10 +1,10 @@
 {
   "version": "1.4.0",
-  "versionCode": 320,
-  "publishedAt": "2026-12-10",
+  "versionCode": 330,
+  "publishedAt": "2026-12-13",
   "force": 0,
-  "content": "【修复】；修复歌词部分显示异常的bug；修复内置浏览器某些场景下卡死bug；修复切换页面时偶发弹窗bug；修复在线音乐搜索结果经常无法播放bug；修复数据包导出兼容Windows格式问题；修复播放页面卡死后播放键失效的问题；修复播放列表点击后无法正常播放问题；修复歌词在线搜索问题；修复K歌双槽推进问题；【安全兼容】；修复远程调试隐私暴露问题；修复http注入泄露隐私问题；【更改】；芸芸平台登录时优先展示PhoneUA；【新增】；迷你播放条；星拾Windows端（https://gitee.com/dingyiyun/star-pick-pc）；用户可以在Windows电脑使用星拾软件，目前还未发布，项目已建立",
+  "content": "音乐页底部栏随页签切换：保存变列表、素材变搜索，点解析恢复原按钮；播放列表空态文案居中，开启互联网搜索后列表顶部不再显示搜索框；新增音乐搜索页（顶部搜索栏、为你推荐、热播榜、最新榜、分类歌单，数据来自 QQ 音乐电脑版并修复中文乱码与滚动）；底栏提到内容上层；上次停留在音乐页时重开直接进播放器；未开启联网搜索时点搜索会提示开启。",
   "url": "https://gitee.com/dingyiyun/Star-Pick/raw/master/xingshiqutu-1.4.0.apk",
   "size": 1916139,
-  "sha256": "876569c2c02ef25c2f01ae3bb4a70a27c82fa937dd6c7c65ec7f367c117d77fe"
+  "sha256": "eafc73e96e81ecb612e47ec90d612fa5d79d6ba9eb9efa1d51e4cc91482500e7"
 }
