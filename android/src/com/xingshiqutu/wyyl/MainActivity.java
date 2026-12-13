@@ -2983,6 +2983,56 @@ public class MainActivity extends Activity {
       return out.toString();
     }
 
+    // 软件语言的简繁转换交给系统的 ICU 转写器：不用在 JS 里维护上千条字表，
+    // 也不会把「一简对多繁」的字转错（干/乾/幹 这类由 ICU 自己判断）。
+    private android.icu.text.Transliterator HANT_TRANS = null;
+    private android.icu.text.Transliterator HANS_TRANS = null;
+
+    private android.icu.text.Transliterator scriptTrans(boolean toTraditional) {
+      try {
+        if (toTraditional) {
+          if (HANT_TRANS == null) {
+            try {
+              HANT_TRANS = android.icu.text.Transliterator.getInstance("Simplified-Traditional");
+            } catch (Exception first) {
+              HANT_TRANS = android.icu.text.Transliterator.getInstance("Hans-Hant");
+            }
+          }
+          return HANT_TRANS;
+        }
+        if (HANS_TRANS == null) {
+          try {
+            HANS_TRANS = android.icu.text.Transliterator.getInstance("Traditional-Simplified");
+          } catch (Exception first) {
+            HANS_TRANS = android.icu.text.Transliterator.getInstance("Hant-Hans");
+          }
+        }
+        return HANS_TRANS;
+      } catch (Exception error) {
+        return null;
+      }
+    }
+
+    private String convertScript(String text, boolean toTraditional) {
+      if (text == null || text.length() == 0) return text == null ? "" : text;
+      android.icu.text.Transliterator trans = scriptTrans(toTraditional);
+      if (trans == null) return text;
+      try {
+        return trans.transliterate(text);
+      } catch (Exception error) {
+        return text;
+      }
+    }
+
+    @JavascriptInterface
+    public String toHant(String text) {
+      return convertScript(text, true);
+    }
+
+    @JavascriptInterface
+    public String toHans(String text) {
+      return convertScript(text, false);
+    }
     @JavascriptInterface
     public void diskStats(final String id) {
       new Thread(new Runnable() {

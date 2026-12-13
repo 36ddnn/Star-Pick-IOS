@@ -2,7 +2,7 @@
   'use strict';
 
   const APP_VERSION = "1.4.1";
-  var APP_VERSION_CODE = 345;
+  var APP_VERSION_CODE = 347;
   var REMOTE_BASE = 'https://gitee.com/dingyiyun/Star-Pick/raw/master';
   var REPO_PAGE = 'https://gitee.com/dingyiyun/Star-Pick';
   var API_BASE = 'https://api.videoparse.cn';
@@ -74,6 +74,8 @@
         '播放列表页和音乐搜索页也显示迷你播放条，翻歌、搜歌时能直接暂停或继续',
         '搜索栏重排：搜索按钮改为跟随主题配色的图标按钮，搜索平台与播放来源收进左侧一颗按钮，点开即可切换',
         '「其他配置」里可以直接粘贴配置内容导入播放来源，也可以继续从文件选择',
+        '设置里新增「软件语言」，可选中文繁体 / 中文简体，默认中文繁体，界面文案与歌词都会跟着切换',
+        '播放前先检查平台登录状态：没登录或没有可用的播放来源会直接提示去「音乐账号」登录，不再先把歌曲信息拉下来',
         '修复搜索平台与播放来源的选择重启后丢失的问题',
         '搜索页歌曲右侧新增加号，可把这首加到自己选的歌单',
         '搜索页支持弹性下拉刷新：松手过阈值重新拉取榜单与歌单，结果缓存到本地，当天首次进入自动刷一次'
@@ -436,6 +438,7 @@
         onlineChannel: '',
         msPlatform: 'tx',
         msSource: 'platform',
+        lang: 'zh-Hant',
         msCache: { at: 0, rec: [], hot: [], newest: [], cat: {} },
         onlineSourceKey: '',
         playQuality: 'auto',
@@ -741,6 +744,7 @@
       var msPlatform = String(input.settings.msPlatform || '');
       if (['tx', 'wy', 'kw', 'kg', 'mg'].indexOf(msPlatform) >= 0) base.settings.msPlatform = msPlatform;
       base.settings.msSource = input.settings.msSource === 'config' ? 'config' : 'platform';
+      base.settings.lang = input.settings.lang === 'zh-Hans' ? 'zh-Hans' : 'zh-Hant';
       // 搜索页缓存（榜单 / 歌单）也跟着存档，冷启动先拿它铺首屏
       var msCacheRaw = input.settings.msCache;
       if (isObject(msCacheRaw)) {
@@ -1550,6 +1554,224 @@
     }
   }
 
+  /* ---------- 软件语言：默认中文繁体 ----------
+     界面文案在本地都是简体字面量，切到繁体时统一过一遍系统 ICU 转写（Native.toHant/toHans），
+     切回简体再从原文转回去，所以来回切换不会累积误差。 */
+  var LANG_OPTIONS = [
+    { key: 'zh-Hant', label: '中文（繁體）' },
+    { key: 'zh-Hans', label: '中文（简体）' }
+  ];
+  function appLang() {
+    var value = String((state.data.settings || {}).lang || '');
+    return value === 'zh-Hans' ? 'zh-Hans' : 'zh-Hant';
+  }
+  function appLangLabel(key) {
+    var target = key || appLang();
+    for (var i = 0; i < LANG_OPTIONS.length; i += 1) {
+      if (LANG_OPTIONS[i].key === target) return LANG_OPTIONS[i].label;
+    }
+    return LANG_OPTIONS[0].label;
+  }
+  function langIsHant() { return appLang() === 'zh-Hant'; }
+
+  var langCache = Object.create(null);
+  var langCacheSize = 0;
+  function langConvert(text) {
+    var src = text == null ? '' : String(text);
+    if (!src || !/[\u3400-\u9fff]/.test(src)) return src;
+    var key = (langIsHant() ? 'T' : 'S') + src;
+    var hit = langCache[key];
+    if (hit != null) return hit;
+    var out = src;
+    try {
+      var fn = langIsHant() ? (Native && Native.toHant) : (Native && Native.toHans);
+      if (typeof fn === 'function') {
+        var converted = fn.call(Native, src);
+        if (typeof converted === 'string' && converted) out = converted;
+      }
+    } catch (error) {
+      out = src;
+    }
+    if (src.length <= 400) {
+      if (langCacheSize > 5000) { langCache = Object.create(null); langCacheSize = 0; }
+      langCache[key] = out;
+      langCacheSize += 1;
+    }
+    return out;
+  }
+  function langResetCache() {
+    langCache = Object.create(null);
+    langCacheSize = 0;
+  }
+  // 歌词也按当前语言给：平台返回什么就转成用户选的那一套字形，
+  // 单独一个小缓存，避免每次滚动都重新转一遍整段歌词。
+  var langLyricCache = [];
+  function langLyricText(text) {
+    var src = text == null ? '' : String(text);
+    if (!src || !/[\u3400-\u9fff]/.test(src)) return src;
+    var dir = langIsHant() ? 'T' : 'S';
+    var token = dir + '|' + src.length + '|' + src.slice(0, 24);
+    for (var i = 0; i < langLyricCache.length; i += 1) {
+      if (langLyricCache[i].token === token && langLyricCache[i].src === src) return langLyricCache[i].out;
+    }
+    var out = langConvert(src);
+    langLyricCache.unshift({ token: token, src: src, out: out });
+    if (langLyricCache.length > 6) langLyricCache.length = 6;
+    return out;
+  }
+
+  var LANG_SKIP_SELECTOR = 'input,textarea,select,script,style,code,pre,[data-no-lang],[contenteditable="true"]';
+  var langOriginals = typeof WeakMap === 'function' ? new WeakMap() : null;
+  var langApplying = false;
+  var langTimer = 0;
+  var langWritten = typeof WeakMap === 'function' ? new WeakMap() : null;
+
+  function langInsideSkip(node) {
+    var el = node && node.nodeType === 1 ? node : (node ? node.parentElement : null);
+    if (!el || !el.closest) return false;
+    try { return !!el.closest(LANG_SKIP_SELECTOR); } catch (error) { return false; }
+  }
+
+  function langApplyTextNode(node) {
+    if (!node || node.nodeType !== 3) return;
+    if (langInsideSkip(node)) return;
+    var current = node.nodeValue || '';
+    if (!/[\u3400-\u9fff]/.test(current)) return;
+    var original = langOriginals ? langOriginals.get(node) : null;
+    if (original == null) {
+      original = current;
+      if (langOriginals) langOriginals.set(node, original);
+    }
+    var target = langConvert(original);
+    if (target && target !== current) {
+      node.nodeValue = target;
+      if (langWritten) langWritten.set(node, target);
+    }
+  }
+
+  function langApplyAttrs(el) {
+    if (!el || el.nodeType !== 1) return;
+    if (langInsideSkip(el)) return;
+    var store = el.__langOrig;
+    ['placeholder', 'title', 'aria-label'].forEach(function (name) {
+      if (!el.hasAttribute(name)) return;
+      if (!store) { store = el.__langOrig = {}; }
+      var current = el.getAttribute(name) || '';
+      if (!/[\u3400-\u9fff]/.test(current) && store[name] == null) return;
+      if (store[name] == null) store[name] = current;
+      var target = langConvert(store[name]);
+      if (target && target !== current) el.setAttribute(name, target);
+    });
+  }
+
+  function langApplyTree(root) {
+    if (!root || langApplying) return;
+    if (root.nodeType === 3) { langApplyTextNode(root); return; }
+    langApplying = true;
+    try {
+      var owner = root.nodeType === 9 ? root.body : root;
+      if (!owner) return;
+      if (typeof document.createTreeWalker === 'function') {
+        var walker = document.createTreeWalker(owner, 4, null, false);
+        var node = walker.nextNode();
+        while (node) {
+          langApplyTextNode(node);
+          node = walker.nextNode();
+        }
+      }
+      if (owner.nodeType === 1) {
+        langApplyAttrs(owner);
+        var children = owner.querySelectorAll('*');
+        for (var i = 0; i < children.length; i += 1) langApplyAttrs(children[i]);
+      }
+    } catch (error) {
+    } finally {
+      langApplying = false;
+    }
+  }
+  function langApplyAll() {
+    if (document && document.body) langApplyTree(document.body);
+  }
+
+  function langWatch() {
+    if (typeof MutationObserver !== 'function' || !document.body) return;
+    var observer = new MutationObserver(function (records) {
+      if (langApplying) return;
+      var added = [];
+      var changed = [];
+      for (var i = 0; i < records.length; i += 1) {
+        var record = records[i];
+        if (record.type === 'characterData') {
+          // 我们自己写回去的值会再触发一次 characterData，这里跳过，避免自激
+          if (record.target && langWritten.get(record.target) === record.target.nodeValue) continue;
+          changed.push(record.target);
+          continue;
+        }
+        if (record.type !== 'childList') continue;
+        for (var j = 0; j < record.addedNodes.length; j += 1) {
+          var node = record.addedNodes[j];
+          if (node && (node.nodeType === 1 || node.nodeType === 3)) added.push(node);
+        }
+      }
+      if (!added.length && !changed.length) return;
+      clearTimeout(langTimer);
+      langTimer = setTimeout(function () {
+        for (var k = 0; k < changed.length; k += 1) {
+          var textNode = changed[k];
+          if (!textNode || textNode.nodeType !== 3 || !textNode.isConnected) continue;
+          if (langOriginals) langOriginals.delete(textNode);
+          langApplyTextNode(textNode);
+        }
+        for (var m = 0; m < added.length; m += 1) {
+          if (!added[m].isConnected) continue;
+          langApplyTree(added[m]);
+        }
+      }, 30);
+    });
+    observer.observe(document.body, { childList: true, characterData: true, subtree: true });
+  }
+  function langBootstrap() {
+    langWatch();
+    langApplyAll();
+  }
+
+  function refreshLanguageRow() {
+    var el = document.querySelector('[data-lang-row] .setting-value');
+    if (el) el.textContent = appLangLabel(appLang());
+  }
+
+  function langCloseSheet() {
+    if (dom.sheetRoot && typeof dom.sheetRoot.__close === 'function') dom.sheetRoot.__close(true);
+  }
+
+  function openLanguageSheet() {
+    openSheet({
+      title: '软件语言',
+      body: function () {
+        var list = document.createElement('div');
+        list.className = 'ms-opt-list';
+        LANG_OPTIONS.forEach(function (item) {
+          var on = appLang() === item.key;
+          var row = document.createElement('button');
+          row.type = 'button';
+          row.className = 'ms-opt-row' + (on ? ' is-on' : '');
+          row.innerHTML = '<span>' + esc(item.label) + '</span>';
+          row.addEventListener('click', function () {
+            if (appLang() === item.key) { langCloseSheet(); return; }
+            state.data.settings.lang = item.key;
+            persist();
+            langResetCache();
+            langApplyAll();
+            refreshLanguageRow();
+            langCloseSheet();
+            toast('软件语言：' + item.label);
+          });
+          list.appendChild(row);
+        });
+        return list;
+      }
+    });
+  }
   var saveTimer = 0;
   function persistSoon() {
     clearTimeout(saveTimer);
@@ -7058,7 +7280,7 @@
   var LYRIC_HEADER = /^[^-]{1,24}\s[-–]\s[^-]{1,24}[（(]/;
 
   function musicLyricLines(entry) {
-    var raw = musicLyricParse(entry && entry.lyrics).filter(function (line) {
+    var raw = musicLyricParse(langLyricText(entry && entry.lyrics)).filter(function (line) {
       var text = String(line.text || '');
       return !LYRIC_CREDIT.test(text) && !LYRIC_HEADER.test(text);
     });
@@ -7075,7 +7297,7 @@
       }
     }
     // 外部翻译（lyricsTrans）补在没配到译文的行上：900ms 内算同一句
-    var transLines = musicLyricParse(entry && entry.lyricsTrans);
+    var transLines = musicLyricParse(langLyricText(entry && entry.lyricsTrans));
     var withTrans = lines.map(function (line) {
       if (line.trans || !transLines.length) return line;
       var best = '';
@@ -10716,6 +10938,20 @@
     if (!info) return '未登录';
     return info.vip ? '已登录 · VIP' : '已登录';
   }
+  // 播放前先查登录：没登录就直接拒绝，不要先把歌曲信息拉下来再发现没权限。
+  function onlineBlockWithoutLogin(platform) {
+    if (onlineLoginInfo(platform)) return false;
+    if (msSourcePref() === 'config' && sourcePriorityList().length) return false;
+    var label = onlinePlatformLabel(platform) || '对应平台';
+    if (Date.now() - lastResolveToastAt > 1500) {
+      lastResolveToastAt = Date.now();
+      toast('还未登录' + label + '，先到「音乐账号」登录再播放');
+    }
+    setTimeout(function () {
+      try { openOnlineAccountSheet(); } catch (error) { }
+    }, 360);
+    return true;
+  }
 
   function onlineAccountSummary() {
     var count = onlineLoginCount();
@@ -11533,6 +11769,7 @@
 
   async function onlineResolveCore(item) {
     if (!item) return '';
+    if (onlineBlockWithoutLogin(item.platform)) return '';
     if (!onlineEnabled()) {
       toast('互联网服务被关闭，无法播放');
       return '';
@@ -11550,6 +11787,8 @@
       }
     }
     async function tryPlatformDirect() {
+      // 没登录就别去问平台要信息：先验账号再取歌，避免抓到信息却播不了
+      if (!onlineLoginInfo(item.platform)) return '';
       try {
         var direct = await onlinePlatformDirectUrl(item);
         if (direct) { lastResolveQuality = lastDirectQuality; return direct; }
@@ -11629,6 +11868,7 @@
 
   async function onlineResolveItem(item) {
     if (!item) return '';
+    if (onlineBlockWithoutLogin(item.platform)) return '';
     var key = String(item.platform || '') + ':' + String(item.id || '');
     var startedAt = Date.now();
     xlog('resolve.start', key + ' ' + String(item.name || item.title || ''));
@@ -11750,6 +11990,7 @@
 
   async function onlineResolveEntry(entry) {
     if (!entry || !entry.online) return '';
+    if (onlineBlockWithoutLogin(entry.online.platform)) return '';
     var info = {
       platform: entry.online.platform,
       id: entry.online.id,
@@ -11863,6 +12104,7 @@
       playEntry(existed);
       return;
     }
+    if (onlineBlockWithoutLogin(item.platform)) return;
     var entry = onlineEntryFor(item, list.id);
     var prevCurrentId = musicSettings().currentId || '';
     playlistEntries().push(entry);
@@ -11962,6 +12204,7 @@
       onlineAttachExtras(entry);
       return;
     }
+    if (entry.online && onlineBlockWithoutLogin(entry.online.platform)) return;
     musicShowLoading(entry);
     var owner = musicLoadingStart();
     var url = '';
@@ -17621,6 +17864,9 @@
         wrap.appendChild(settingRow('资料设置', '', '', openProfileSettingsPage, 'user'));
         wrap.appendChild(settingRow('功能设置', '', '', openFeatureSettingsPage, 'settings'));
         wrap.appendChild(settingRow('主题外观', '', '', openThemeAppearancePage, 'image'));
+        var langRow = settingRow('软件语言', '', appLangLabel(appLang()), openLanguageSheet, 'settings');
+        langRow.setAttribute('data-lang-row', '1');
+        wrap.appendChild(langRow);
         wrap.appendChild(settingRow('分享应用给好友', '', '', openShareDialog, 'share'));
         wrap.appendChild(settingRow('关于我们', '', APP_VERSION, openAboutPage, 'info'));
         wrap.appendChild(settingRow('用户协议', '', '', openAgreementPage, 'shield'));
@@ -21362,9 +21608,10 @@
   }
 
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', init);
+    document.addEventListener('DOMContentLoaded', function () { init(); langBootstrap(); });
   } else {
     init();
+    langBootstrap();
   }
 })();
 
