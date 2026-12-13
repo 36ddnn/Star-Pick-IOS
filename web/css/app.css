@@ -9517,6 +9517,8 @@ body.music-landscape .mp-land:not(.is-rotated) { padding-left: 48px; box-sizing:
 .ms-ptr-icon { display: inline-flex; transform: rotate(var(--ms-ptr-rotate, 0deg)); }
 .ms-ptr-icon .icon { width: 16px; height: 16px; }
 .ms-ptr.is-refreshing .ms-ptr-icon { animation: spin 0.8s linear infinite; }
+.ms-more { width: 100%; min-height: 52px; padding: 0 8px; font-size: 13px; color: var(--muted); background: none; }
+.ms-more:disabled { opacity: .55; }
 .ms-opt-row { width: 100%; }
 .ms-opt-row small { margin-left: auto; color: var(--muted); font-size: 12px; }
 .ms-chips { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }

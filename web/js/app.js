@@ -2,7 +2,7 @@
   'use strict';
 
   const APP_VERSION = "1.4.1";
-  var APP_VERSION_CODE = 348;
+  var APP_VERSION_CODE = 349;
   var REMOTE_BASE = 'https://gitee.com/dingyiyun/Star-Pick/raw/master';
   var REPO_PAGE = 'https://gitee.com/dingyiyun/Star-Pick';
   var API_BASE = 'https://api.videoparse.cn';
@@ -76,7 +76,7 @@
         '「其他配置」里可以直接粘贴配置内容导入播放来源，也可以继续从文件选择',
         '设置里新增「软件语言」，可选中文繁体 / 中文简体，默认中文繁体，界面文案与歌词都会跟着切换',
         '播放前先检查平台登录状态：没登录或没有可用的播放来源会直接提示去「音乐账号」登录，不再先把歌曲信息拉下来',
-        '修复从搜索页点进推荐歌单后一直显示「这张歌单还没有歌曲」（平台旧接口失效，改用新接口并自动翻页补齐）',
+        '在线歌单先出前 30 首，剩下的在列表底部点「加载更多」继续翻（旧的歌单接口失效已换新接口，顺带修好详情页一直显示没有歌曲的问题）',
         '修复搜索平台与播放来源的选择重启后丢失的问题',
         '搜索页歌曲右侧新增加号，可把这首加到自己选的歌单',
         '搜索页支持弹性下拉刷新：松手过阈值重新拉取榜单与歌单，结果缓存到本地，当天首次进入自动刷一次'
@@ -10819,7 +10819,7 @@
 
   // 歌单详情：老的 fcg_ucc_getcdinfo_byids_cp 接口现在返回 {"subcode":4000,"msg":"check privacy error!"}，
   // 只有 total 没有 songlist，页面就显示成 0 首。改用 v8/fcg_v8_playlist_cp.fcg，一页 30 首，
-  // 按 total_song_num 翻页补齐（最多 6 页，避免超大歌单把内存拖死）。
+  // 首页 30 首先渲染，剩下的在列表底部用「加载更多」按 total_song_num 继续翻页。
   async function msQqListPage(disstid, begin, size) {
     var json = await qqPcJson('https://c.y.qq.com/v8/fcg-bin/fcg_v8_playlist_cp.fcg?id=' + encodeURIComponent(disstid) +
       '&format=json&newsong=1&song_begin=' + (Number(begin) || 0) + '&song_num=' + (Number(size) || 30));
@@ -10863,15 +10863,26 @@
           return '<div class="ms-list-head"><strong>' + esc(name || '歌单') + '</strong><small>' + count + suffix + ' 首</small></div>';
         }
 
-        function paint(extra) {
-          var listHtml = songs.length ? songs.map(msSongHtml).join('') : msErrorHtml('这张歌单暂无歌曲，点此重试');
+        function restHtml(busy) {
+          if (!total || songs.length >= total) return '';
+          var label = busy ? '正在加载…' : '加载更多 · 已加载 ' + songs.length + ' / ' + total;
+          return '<button class="ms-more" type="button" data-ms-more' + (busy ? ' disabled' : '') + '>' + label + '</button>';
+        }
+
+        function paint(extra, busy) {
+          if (!songs.length) {
+            body.innerHTML = head(total) + '<div class="ms-ranks ms-list-songs">' + msErrorHtml('这张歌单暂无歌曲，点此重试') + '</div>';
+            loaded = true;
+            return;
+          }
+          var listHtml = songs.map(msSongHtml).join('') + restHtml(busy);
           if (!loaded || !extra) {
             body.innerHTML = head(total) + '<div class="ms-ranks ms-list-songs">' + listHtml + '</div>';
             loaded = true;
             return;
           }
           var box = body.querySelector('.ms-list-songs');
-          if (!box) { paint(false); return; }
+          if (!box) { loaded = false; paint(false, busy); return; }
           box.innerHTML = listHtml;
           var headEl = body.querySelector('.ms-list-head small');
           if (headEl) headEl.textContent = songs.length + (total && total > songs.length ? ' / ' + total : '') + ' 首';
@@ -10891,23 +10902,42 @@
           return added > 0;
         }
 
+        var moreBusy = false;
+
+        async function loadMore() {
+          if (moreBusy || (total && songs.length >= total)) return;
+          moreBusy = true;
+          paint(true, true);
+          try {
+            var begin = songs.length;
+            var next = await msQqListPage(disstid, begin, 30);
+            var guard = 0;
+            while (next && begin < total && !absorb(next) && guard < 2) {
+              guard += 1;
+              begin += next.songs.length;
+              next = await msQqListPage(disstid, begin, 30);
+            }
+            if (next) absorb(next);
+            moreBusy = false;
+            paint(true, false);
+            if (!total || songs.length < total) {
+              if (guard >= 2) toast('这一页没取到歌，稍后再试');
+            }
+          } catch (error) {
+            moreBusy = false;
+            paint(true, false);
+            toast('加载失败，稍后再试');
+          }
+        }
+
         async function load() {
           body.innerHTML = msLoadingHtml('正在加载歌单…');
-          songs = []; seen = Object.create(null); total = 0; loaded = false;
+          songs = []; seen = Object.create(null); total = 0; loaded = false; moreBusy = false;
           try {
             var first = await msQqListPage(disstid, 0, 30);
             if (!first) { body.innerHTML = msErrorHtml('这张歌单暂时打不开，点此重试'); return; }
             absorb(first);
             paint(false);
-            var begin = first.songs.length;
-            var guard = 0;
-            while (begin < total && guard < 5) {
-              guard += 1;
-              var next = await msQqListPage(disstid, begin, 30);
-              if (!next || !absorb(next)) break;
-              begin += next.songs.length;
-              paint(true);
-            }
           } catch (error) {
             if (!songs.length) body.innerHTML = msErrorHtml('歌单加载失败，点此重试');
           }
@@ -10918,6 +10948,7 @@
         body.addEventListener('click', function (event) {
           var empty = event.target.closest('.ms-empty');
           if (empty) { load(); return; }
+          if (event.target.closest('[data-ms-more]')) { loadMore(); return; }
           var addBtn = event.target.closest('[data-ms-add]');
           if (addBtn) {
             event.preventDefault();
