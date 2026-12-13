@@ -7465,11 +7465,12 @@ body.is-player-tabs .tabbar .tab.is-active { color: #ffffff; }
   transition: transform 0.15s ease;
 }
 .lyric-view-play:active { transform: scale(0.94); }
-.lyric-view-play .icon { width: 28px; height: 28px; }
+.lyric-view-play .icon { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 2; }
+.lyric-view-play .icon-solid { fill: currentColor; stroke: none; }
 @media (max-height: 700px) {
   .lyric-view { --lv-cut: calc(22px + env(safe-area-inset-bottom) + 28px); }
   .lyric-view-play { width: 56px; height: 56px; bottom: calc(22px + env(safe-area-inset-bottom)); }
-  .lyric-view-play .icon { width: 24px; height: 24px; }
+  .lyric-view-play .icon { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; }
 }
 
 /* ---- 5-button control row (order / prev / play / next / playlist) ---- */
@@ -9725,3 +9726,6 @@ body.is-lyric-view .scroll-jump {
 .subnote[hidden] { display: none; }
 .subnote-text { margin: 0; font-size: 12px; line-height: 1.6; color: var(--muted); }
 .linkish { margin-top: 8px; padding: 0; border: 0; background: none; color: var(--accent); font-size: 13px; font-weight: 600; }
+/* 歌词页播放按钮必须高于歌词滚动层，否则点击会被 .lyric-view-lines 吃掉 */
+.lyric-view-lines { z-index: 1; }
+.lyric-view .lyric-view-play { position: fixed; z-index: 140; pointer-events: auto; }

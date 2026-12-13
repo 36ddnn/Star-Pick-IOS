@@ -2,7 +2,7 @@
   'use strict';
 
   const APP_VERSION = "1.4.1";
-  var APP_VERSION_CODE = 363;
+  var APP_VERSION_CODE = 364;
   var REMOTE_BASE = 'https://gitee.com/dingyiyun/Star-Pick/raw/master';
   var REPO_PAGE = 'https://gitee.com/dingyiyun/Star-Pick';
   var API_BASE = 'https://api.videoparse.cn';
@@ -9693,7 +9693,7 @@
       var playIcon = musicState.playing ? 'pause' : 'play';
       if (playIcon !== view.playIcon) {
         view.playIcon = playIcon;
-        playBtn.innerHTML = icon(playIcon, 'icon-solid');
+        playBtn.innerHTML = playIcon === 'pause' ? icon('pause', 'icon-solid') : icon('play');
         playBtn.setAttribute('aria-label', musicState.playing ? '暂停' : '播放');
       }
     }
@@ -10071,6 +10071,46 @@
     });
   }
 
+  var lyricPlayBound = false;
+
+  function bindLyricPlayButton() {
+    if (lyricPlayBound) return;
+    lyricPlayBound = true;
+    document.addEventListener('pointerdown', function (event) {
+      if (!musicLyricView.el) return;
+      var btn = event.target && event.target.closest ? event.target.closest('.lyric-view-play') : null;
+      if (!btn) return;
+      event.preventDefault();
+      event.stopPropagation();
+      var before = !!musicState.playing;
+      musicToggle();
+      setTimeout(function () {
+        if (!!musicState.playing === before) {
+          try {
+            if (before) {
+              if (Native && typeof Native.musicPause === 'function') Native.musicPause();
+            } else {
+              if (Native && typeof Native.musicResume === 'function') Native.musicResume();
+            }
+          } catch (error) { }
+          musicState.playing = !before;
+          musicState.loading = false;
+          musicUpdate();
+        }
+        if (musicLyricView.el) musicLyricViewUpdate();
+        setTimeout(function () {
+          musicUpdate();
+          if (musicLyricView.el) musicLyricViewUpdate();
+        }, 240);
+      }, 400);
+      setTimeout(function () {
+        try { if (typeof musicAdoptNative === 'function') musicAdoptNative(); } catch (error) { }
+        musicUpdate();
+        if (musicLyricView.el) musicLyricViewUpdate();
+      }, 220);
+    }, true);
+  }
+
   function openLyricView() {
     var entry = musicCurrent();
     if (!entry || !String(entry.lyrics || '')) return;
@@ -10093,9 +10133,10 @@
         '</div>' +
       '</div>' +
       '<div class="lyric-view-lines"></div>' +
-      '<button class="lyric-view-play" id="lyricViewPlay" type="button" aria-label="播放">' + icon('play', 'icon-solid') + '</button>';
+      '<button class="lyric-view-play" id="lyricViewPlay" type="button" aria-label="播放">' + icon('play') + '</button>';
     document.body.appendChild(el);
     document.body.classList.add('is-lyric-view');
+    bindLyricPlayButton();
     var view = musicLyricView;
     view.el = el;
     view.key = '';
