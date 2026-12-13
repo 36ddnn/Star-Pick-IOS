@@ -1,0 +1,41 @@
+{
+  "format": "xingshi.demo.parts",
+  "version": 1,
+  "file": "演示歌单.xsmusic",
+  "size": 44372578,
+  "crc32": "ae7dcc15",
+  "parts": [
+    {
+      "name": "演示歌单.xsmusic.part1",
+      "size": 6291456
+    },
+    {
+      "name": "演示歌单.xsmusic.part2",
+      "size": 6291456
+    },
+    {
+      "name": "演示歌单.xsmusic.part3",
+      "size": 6291456
+    },
+    {
+      "name": "演示歌单.xsmusic.part4",
+      "size": 6291456
+    },
+    {
+      "name": "演示歌单.xsmusic.part5",
+      "size": 6291456
+    },
+    {
+      "name": "演示歌单.xsmusic.part6",
+      "size": 6291456
+    },
+    {
+      "name": "演示歌单.xsmusic.part7",
+      "size": 6291456
+    },
+    {
+      "name": "演示歌单.xsmusic.part8",
+      "size": 332386
+    }
+  ]
+}

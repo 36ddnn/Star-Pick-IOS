@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+  <shortcut
+      android:shortcutId="uninstall"
+      android:enabled="true"
+      android:icon="@mipmap/ic_launcher"
+      android:shortcutShortLabel="@string/shortcut_uninstall_short"
+      android:shortcutLongLabel="@string/shortcut_uninstall_long">
+    <intent
+        android:action="com.xingshiqutu.wyyl.UNINSTALL"
+        android:targetPackage="com.xingshiqutu.wyyl"
+        android:targetClass="com.xingshiqutu.wyyl.MainActivity" />
+    <categories android:name="android.shortcut.conversation" />
+  </shortcut>
+</shortcuts>

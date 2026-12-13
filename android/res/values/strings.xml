@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="app_name">星拾</string>
+  <string name="floating_channel">快捷悬浮窗</string>
+  <string name="floating_title">星拾快捷操作</string>
+  <string name="floating_text">悬浮窗已开启，点击可粘贴并解析</string>
+  <string name="shortcut_uninstall_short">卸载软件</string>
+  <string name="shortcut_uninstall_long">卸载软件</string>
+</resources>
