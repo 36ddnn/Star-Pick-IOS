@@ -2,7 +2,7 @@
   'use strict';
 
   const APP_VERSION = "1.4.1";
-  var APP_VERSION_CODE = 352;
+  var APP_VERSION_CODE = 353;
   var REMOTE_BASE = 'https://gitee.com/dingyiyun/Star-Pick/raw/master';
   var REPO_PAGE = 'https://gitee.com/dingyiyun/Star-Pick';
   var API_BASE = 'https://api.videoparse.cn';
@@ -1757,19 +1757,20 @@
         }
       }
       if (!added.length && !changed.length) return;
+      // 同步转换：MutationObserver 回调发生在当帧绘制之前，
+      // 这样界面不会先画出简体再被改成繁体（那正是「来回闪烁」的原因）。
       clearTimeout(langTimer);
-      langTimer = setTimeout(function () {
-        for (var k = 0; k < changed.length; k += 1) {
-          var textNode = changed[k];
-          if (!textNode || textNode.nodeType !== 3 || !textNode.isConnected) continue;
-          if (langOriginals) langOriginals.delete(textNode);
-          langApplyTextNode(textNode);
-        }
-        for (var m = 0; m < added.length; m += 1) {
-          if (!added[m].isConnected) continue;
-          langApplyTree(added[m]);
-        }
-      }, 30);
+      langTimer = 0;
+      for (var k = 0; k < changed.length; k += 1) {
+        var textNode = changed[k];
+        if (!textNode || textNode.nodeType !== 3 || !textNode.isConnected) continue;
+        if (langOriginals) langOriginals.delete(textNode);
+        langApplyTextNode(textNode);
+      }
+      for (var m = 0; m < added.length; m += 1) {
+        if (!added[m].isConnected) continue;
+        langApplyTree(added[m]);
+      }
     });
     observer.observe(document.body, { childList: true, characterData: true, subtree: true });
   }
