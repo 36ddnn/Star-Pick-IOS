@@ -9507,3 +9507,15 @@ body.music-landscape .mp-land:not(.is-rotated) { padding-left: 48px; box-sizing:
 .ms-page .page-body{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
 
 .ms-page .page-body{overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain}
+
+
+/* 统一为底部标签栏留出可点击空间（2026-12-13） */
+:root{--tabbar-space:calc(64px + env(safe-area-inset-bottom))}
+.sheet-body{padding-bottom:calc(24px + var(--tabbar-space))}
+.sheet-footer{padding-bottom:calc(16px + var(--tabbar-space))}
+.page-body{padding-bottom:calc(var(--tabbar-space) + 12px) !important}
+.page-body.music-pl-body{padding-bottom:0 !important}
+.page-body.lyr-editor-page{padding-bottom:calc(var(--tabbar-space) + 12px) !important}
+
+.snackbar,body.has-tabbar .snackbar{bottom:calc(var(--tabbar-space) + 12px)}
+.toast{max-width:calc(100% - 32px)}
