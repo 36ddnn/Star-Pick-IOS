@@ -2,7 +2,7 @@
   'use strict';
 
   const APP_VERSION = "1.4.2";
-  var APP_VERSION_CODE = 366;
+  var APP_VERSION_CODE = 367;
   var REMOTE_BASE = 'https://gitee.com/dingyiyun/Star-Pick/raw/master';
   var REPO_PAGE = 'https://gitee.com/dingyiyun/Star-Pick';
   var API_BASE = 'https://api.videoparse.cn';
@@ -64,6 +64,7 @@
         '播放页三点菜单改成悬浮快捷菜单：缓存 / 收藏 / 更多、置顶、添加到歌单、创建电台、定时播放、前往艺人、关于、分享歌词、从资料库删除',
         '快捷菜单里的「缓存」随缓存状态显示已缓存，「更多」打开原更多设置页',
         '封面、歌词、频谱、定时播放、音量增益、响度、桌面歌词等设置统一收进「设置 - 音乐播放」',
+        '歌单切换列表在「最近播放」下面新增「我的收藏」，收藏的歌曲自动汇总，可单首或批量取消收藏',
         '【修复】',
         '修复歌词页右下角播放按钮被底栏透明挡板盖住、点不动的问题'
       ]
@@ -4598,6 +4599,17 @@
     return { id: MUSIC_RECENT_ID, name: '最近播放', intro: '最近' + MUSIC_RECENT_LIMIT + '首播放记录', cover: '', sort: 'manual', sortDir: 1, virtual: true };
   }
 
+  var MUSIC_FAV_ID = 'fav';
+
+  function musicFavList() {
+    return { id: MUSIC_FAV_ID, name: '我的收藏', intro: '收藏的歌曲', cover: '', sort: 'manual', sortDir: 1, virtual: true };
+  }
+
+  // 我的收藏：和最近播放一样是虚拟歌单，只按条目的收藏标记筛出来，歌曲本体仍在各自歌单里
+  function musicFavSongs() {
+    return playlistEntries().filter(function (entry) { return !!entry.fav; });
+  }
+
   function musicRecentTouch(entry) {
     if (!entry || !entry.id) return;
     var ids = musicRecentIds();
@@ -4643,6 +4655,7 @@
 
   function musicListById(id) {
     if (id === MUSIC_RECENT_ID) return onlineEnabled() ? musicRecentList() : null;
+    if (id === MUSIC_FAV_ID) return musicFavList();
     var list = musicLists();
     for (var i = 0; i < list.length; i++) {
       if (list[i].id === id) return list[i];
@@ -4773,6 +4786,7 @@
   function musicSongs(listId) {
     var id = listId === undefined ? musicSettings().listId : listId;
     if (id === MUSIC_RECENT_ID) return musicRecentSongs();
+    if (id === MUSIC_FAV_ID) return musicFavSongs();
     var list = musicListById(id) || musicListCurrent();
     if (!list) return [];
     return musicSortedSongs(list);
@@ -12512,16 +12526,41 @@
     };
   }
 
-  // 搜索结果里的「+」：加到当前歌单；当前是最近播放就只进最近播放，不影响任何歌单
+  // 搜索结果里的「+」：加到当前歌单；当前是最近播放就只进最近播放，当前是我的收藏就收藏起来（新歌落到默认歌单并打上收藏）
   async function onlineAddFromSearch(item, button) {
     var list = musicListCurrent();
     var recentOnly = list.id === MUSIC_RECENT_ID;
-    var targetId = recentOnly ? MUSIC_RECENT_ID : list.id;
+    var favOnly = list.id === MUSIC_FAV_ID;
+    var targetId = recentOnly ? MUSIC_RECENT_ID : (favOnly ? ((musicLists()[0] || {}).id || '') : list.id);
     var entry = null;
     playlistEntries().forEach(function (row) {
       if (entry) return;
-      if (row.online && row.online.platform === item.platform && row.online.id === String(item.id) && row.listId === targetId) entry = row;
+      if (
+        row.online && row.online.platform === item.platform && row.online.id === String(item.id) &&
+        (favOnly ? row.fav : row.listId === targetId)
+      ) entry = row;
     });
+    if (favOnly) {
+      var existedFav = !!entry;
+      if (!entry) {
+        playlistEntries().forEach(function (row) {
+          if (entry) return;
+          if (row.online && row.online.platform === item.platform && row.online.id === String(item.id)) entry = row;
+        });
+      }
+      if (!entry) {
+        entry = onlineEntryFor(item, targetId);
+        playlistEntries().push(entry);
+      }
+      entry.fav = true;
+      musicRecentTouch(entry);
+      persist();
+      musicRefresh();
+      if (button) button.classList.add('is-done');
+      toast(existedFav ? '已在「我的收藏」中' : '已收藏');
+      onlineCacheEntry(entry);
+      return;
+    }
     var existed = !!entry;
     if (!entry) {
       entry = onlineEntryFor(item, targetId);
@@ -13537,12 +13576,13 @@
     parts.push(entry.online ? (onlinePlatformLabel(entry.online.platform) || '在线') : (MUSIC_SOURCE_LABEL[entry.source] || '本地'));
     var selected = !!(playlistSelect.active && playlistSelect.ids[entry.id]);
     var recent = !!(options && options.recent);
+    var fav = !!(options && options.fav);
     return '<div class="music-swipe' + (selected ? ' is-selected' : '') + '" data-music-id="' + esc(entry.id) + '">' +
       (recent
         ? '<button class="music-swipe-pin" type="button" data-music-addto="' + esc(entry.id) + '">' + icon('plus') + '<span>添加到</span></button>'
         : '<button class="music-swipe-pin" type="button" data-music-pin="' + esc(entry.id) + '">' + icon('pin') + '<span>置顶</span></button>') +
       '<button class="music-swipe-edit" type="button" data-music-edit="' + esc(entry.id) + '">' + icon('edit') + '<span>编辑</span></button>' +
-      '<button class="music-swipe-del" type="button" data-music-delete="' + esc(entry.id) + '">' + icon('trash') + '<span>删除</span></button>' +
+      '<button class="music-swipe-del" type="button" data-music-delete="' + esc(entry.id) + '">' + icon(fav ? 'star' : 'trash') + '<span>' + (fav ? '取消收藏' : '删除') + '</span></button>' +
       '<div class="music-row' + (current ? ' is-current' : '') + '" role="button" tabindex="0">' +
       '<span class="music-row-art">' + cover +
         (isFinite(index) ? '<span class="music-row-seq">' + (index + 1) + '</span>' : '') +
@@ -13594,6 +13634,8 @@
       if (!playlistSelectCount()) playlistSelectReset();
     }
     var recentList = list.id === MUSIC_RECENT_ID;
+    var favList = list.id === MUSIC_FAV_ID;
+    var virtualList = recentList || favList;
     var dupMap = musicDupMap(songs);
     var sortInfo = musicSortInfo(list);
     var sortLabel = sortInfo.key === 'manual' ? '默认顺序' : musicSortText(list);
@@ -13602,19 +13644,19 @@
     body.innerHTML = playlistHelpHtml() + playlistHeadHtml(list, songs.length) +
       '<div class="music-pl-sec"><span class="music-pl-sec-left"><span class="music-pl-count">' + songs.length + ' 首</span></span><span class="music-pl-sec-right">' +
         '<button class="' + multiCls + '" type="button" data-pl-multi aria-label="' + (playlistSelect.active ? '取消多选' : '多选') + '" title="' + (playlistSelect.active ? '取消多选' : '多选') + '">' + icon('multi', 'icon-14') + '</button>' +
-        (recentList ? '' : '<button class="' + sortCls + '" type="button" data-pl-sort aria-label="' + esc(sortLabel) + '，点击切换排序" title="' + esc(sortLabel) + '">' + icon('sort') + '</button>') +
+        (virtualList ? '' : '<button class="' + sortCls + '" type="button" data-pl-sort aria-label="' + esc(sortLabel) + '，点击切换排序" title="' + esc(sortLabel) + '">' + icon('sort') + '</button>') +
         (recentList ? '<button class="music-pl-sort" type="button" data-pl-clear aria-label="清空记录" title="清空记录">' + icon('trash', 'icon-14') + '</button>' : '') +
         '<span class="music-pl-actions">' +
           '<button class="music-pl-icon" type="button" data-pl-playall aria-label="全部播放" title="全部播放">' + icon('play', 'icon-14') + '</button>' +
           '<button class="music-pl-icon" type="button" data-pl-shuffle aria-label="随机播放" title="随机播放">' + icon('shuffle', 'icon-14') + '</button>' +
-          '<button class="music-pl-icon" type="button" data-pl-new aria-label="添加歌曲" title="添加歌曲">' + icon('plus', 'icon-14') + '</button>' +
+          (favList ? '' : '<button class="music-pl-icon" type="button" data-pl-new aria-label="添加歌曲" title="添加歌曲">' + icon('plus', 'icon-14') + '</button>') +
         '</span>' +
         '</span></div>' +
       '<div class="music-pl-list' + (songs.length ? '' : ' is-empty') + '">' +
         (songs.length
           ? songs.map(function (entry, index) {
               var key = musicDupKey(entry);
-              return playlistRowHtml(entry, current && current.id === entry.id, index, { recent: list.id === MUSIC_RECENT_ID, dup: !!key && dupMap[key] > 1 });
+              return playlistRowHtml(entry, current && current.id === entry.id, index, { recent: list.id === MUSIC_RECENT_ID, fav: favList, dup: !!key && dupMap[key] > 1 });
             }).join('')
           : '<div class="music-empty"><strong>这个歌单还是空的</strong></div>') +
       '</div>' +
@@ -13623,7 +13665,7 @@
         '<span class="saves-select-count">已选 0 项</span>' +
         '<button class="text-button" type="button" data-pl-sel="all">全选</button>' +
         '<button class="text-button" type="button" data-pl-sel="saveas">下载</button>' +
-        '<button class="saves-select-delete" type="button" data-pl-sel="delete">删除</button>' +
+        '<button class="saves-select-delete" type="button" data-pl-sel="delete">' + (favList ? '取消收藏' : '删除') + '</button>' +
       '</div>';
     if (!body.__bound) {
       body.__bound = true;
@@ -13968,7 +14010,7 @@
     function startDrag(wrap, y) {
       var list = body.querySelector('.music-pl-list');
       if (!list) return;
-      if (musicListCurrent().id === MUSIC_RECENT_ID) return;
+      if (musicListCurrent().id === MUSIC_RECENT_ID || musicListCurrent().id === MUSIC_FAV_ID) return;
       drag = {
         wrap: wrap,
         list: list,
@@ -14228,6 +14270,8 @@
           ? '<button class="music-sheet-row' + (current.id === MUSIC_RECENT_ID ? ' is-current' : '') + '" type="button" data-pick-list="' + MUSIC_RECENT_ID + '">' +
             icon('clock') + '<span>最近播放</span><em>' + musicSongs(MUSIC_RECENT_ID).length + ' 首</em></button>'
           : '') +
+        '<button class="music-sheet-row' + (current.id === MUSIC_FAV_ID ? ' is-current' : '') + '" type="button" data-pick-list="' + MUSIC_FAV_ID + '">' +
+          icon('star') + '<span>我的收藏</span><em>' + musicSongs(MUSIC_FAV_ID).length + ' 首</em></button>' +
         musicLists().map(function (list) {
         return '<button class="music-sheet-row' + (list.id === current.id ? ' is-current' : '') + '" type="button" data-pick-list="' + esc(list.id) + '">' +
           icon('list') + '<span>' + esc(list.name) + '</span><em>' + musicSongs(list.id).length + ' 首</em></button>';
@@ -14896,7 +14940,7 @@
 
   function openPlaylistSheet() {
     var list = musicListCurrent();
-    var virtual = list.id === MUSIC_RECENT_ID;
+    var virtual = list.id === MUSIC_RECENT_ID || list.id === MUSIC_FAV_ID;
     var sheet = openSheet({
       title: list.name,
       body: '<div class="music-sheet-list">' +
@@ -14904,7 +14948,7 @@
         '<button class="music-sheet-row" type="button" data-pl-act="import">' + icon('folder') + '<span>导入歌单</span><em>' + playlistEntries().length + ' / ' + MUSIC_LIMIT + ' 首</em></button>' +
         (virtual ? '' : '<button class="music-sheet-row" type="button" data-pl-act="export">' + icon('download') + '<span>导出歌单</span></button>') +
         '<button class="music-sheet-row" type="button" data-pl-act="new">' + icon('plus') + '<span>新建歌单</span></button>' +
-        (virtual ? '<button class="music-sheet-row" type="button" data-pl-act="cache">' + icon('download') + '<span>缓存设置</span><em>' + musicCacheLimitText() + '</em></button>' : '') +
+        (list.id === MUSIC_RECENT_ID ? '<button class="music-sheet-row" type="button" data-pl-act="cache">' + icon('download') + '<span>缓存设置</span><em>' + musicCacheLimitText() + '</em></button>' : '') +
         (virtual ? '' : '<button class="music-sheet-row is-danger" type="button" data-pl-act="delete">' + icon('trash') + '<span>删除当前歌单</span></button>') +
       '</div>'
     });
@@ -15732,13 +15776,16 @@
 
   async function musicDelete(entry) {
     var fromRecent = musicListCurrent().id === MUSIC_RECENT_ID;
+    var fromFav = musicListCurrent().id === MUSIC_FAV_ID;
     var confirmed = await dialogConfirm({
-      title: fromRecent ? '从最近播放移除' : '删除歌曲',
+      title: fromRecent ? '从最近播放移除' : (fromFav ? '取消收藏' : '删除歌曲'),
       message: fromRecent
         ? '《' + (entry.title || '该歌曲') + '》只会从「最近播放」里移除，原歌单里的文件保留'
-        : '《' + (entry.title || '该歌曲') + '》将被删除播放列表和缓存，无法恢复',
-      confirmText: fromRecent ? '移除' : '删除',
-      danger: !fromRecent
+        : (fromFav
+          ? '《' + (entry.title || '该歌曲') + '》只会从「我的收藏」里移除，歌曲和歌单里的文件保留'
+          : '《' + (entry.title || '该歌曲') + '》将被删除播放列表和缓存，无法恢复'),
+      confirmText: fromRecent ? '移除' : (fromFav ? '取消收藏' : '删除'),
+      danger: !fromRecent && !fromFav
     });
     if (!confirmed) return;
     if (fromRecent) {
@@ -15746,6 +15793,13 @@
       persist();
       musicRefresh();
       toast('已从最近播放移除');
+      return;
+    }
+    if (fromFav) {
+      entry.fav = false;
+      persist();
+      musicRefresh();
+      toast('已取消收藏');
       return;
     }
     if (entry.source === 'local' && entry.path && Native && typeof Native.deleteMusicFile === 'function') {
@@ -15767,12 +15821,31 @@
 
   async function playlistDeleteSelected() {
     var body = musicView.playlist && musicView.playlist.body;
+    var fromFav = musicListCurrent().id === MUSIC_FAV_ID;
     var ids = Object.keys(playlistSelect.ids).filter(function (id) { return playlistSelect.ids[id]; });
-    if (!ids.length) { toast('请选择要删除的歌曲'); return; }
+    if (!ids.length) { toast(fromFav ? '请选择要取消收藏的歌曲' : '请选择要删除的歌曲'); return; }
     ids = ids.filter(function (id) { return !!musicEntry(id); });
     if (!ids.length) {
       playlistSelectReset();
       if (body) playlistSelectSync(body);
+      return;
+    }
+    if (fromFav) {
+      var confirmedFav = await dialogConfirm({
+        title: '取消收藏',
+        message: '将把选中的 ' + ids.length + ' 首歌从「我的收藏」里移除，歌曲本身保留',
+        confirmText: '取消收藏',
+        danger: false
+      });
+      if (!confirmedFav) return;
+      for (var f = 0; f < ids.length; f++) {
+        var favEntry = musicEntry(ids[f]);
+        if (favEntry) favEntry.fav = false;
+      }
+      playlistSelectReset();
+      persist();
+      musicRefresh();
+      toast(ids.length > 1 ? '已取消收藏 ' + ids.length + ' 首歌曲' : '已取消收藏');
       return;
     }
     var single = ids.length === 1 ? musicEntry(ids[0]) : null;
