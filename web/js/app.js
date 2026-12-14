@@ -2,7 +2,7 @@
   'use strict';
 
   const APP_VERSION = "1.4.2";
-  var APP_VERSION_CODE = 367;
+  var APP_VERSION_CODE = 368;
   var REMOTE_BASE = 'https://gitee.com/dingyiyun/Star-Pick/raw/master';
   var REPO_PAGE = 'https://gitee.com/dingyiyun/Star-Pick';
   var API_BASE = 'https://api.videoparse.cn';
@@ -61,7 +61,7 @@
       version: '1.4.2',
       notes: [
         '【优化】',
-        '播放页三点菜单改成悬浮快捷菜单：缓存 / 收藏 / 更多、置顶、添加到歌单、创建电台、定时播放、前往艺人、关于、分享歌词、从资料库删除',
+        '播放页三点菜单改成悬浮快捷菜单：缓存 / 收藏 / 更多、置顶、添加到歌单、创建电台、定时播放、前往艺人、分享歌词、关于、删除该歌曲',
         '快捷菜单里的「缓存」随缓存状态显示已缓存，「更多」打开原更多设置页',
         '封面、歌词、频谱、定时播放、音量增益、响度、桌面歌词等设置统一收进「设置 - 音乐播放」',
         '歌单切换列表在「最近播放」下面新增「我的收藏」，收藏的歌曲自动汇总，可单首或批量取消收藏',
@@ -6123,10 +6123,9 @@
       '<div class="mm-sep"></div>' +
       musicMenuItem('sleep', '定时播放', 'clock', sleep ? (sleep.whole ? '播完这首' : musicSleepRemainText()) : '关闭') +
       musicMenuItem('artist', '前往艺人', 'user', entry.artist || '未填写歌手') +
-      musicMenuItem('credits', '关于', 'info') +
       musicMenuItem('sharelyric', '分享歌词', 'lyrics') +
-      '<div class="mm-sep"></div>' +
-      musicMenuItem('delete', '从资料库删除', 'trash', '', true);
+      musicMenuItem('credits', '关于', 'info') +
+      musicMenuItem('delete', '删除该歌曲', 'trash', '', true);
   }
 
   function musicMenuClose(instant) {
