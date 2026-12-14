@@ -2,7 +2,7 @@
   'use strict';
 
   const APP_VERSION = "1.4.2";
-  var APP_VERSION_CODE = 365;
+  var APP_VERSION_CODE = 366;
   var REMOTE_BASE = 'https://gitee.com/dingyiyun/Star-Pick/raw/master';
   var REPO_PAGE = 'https://gitee.com/dingyiyun/Star-Pick';
   var API_BASE = 'https://api.videoparse.cn';
@@ -61,7 +61,8 @@
       version: '1.4.2',
       notes: [
         '【优化】',
-        '播放页三点菜单改成悬浮快捷菜单：下载 / 收藏 / 共享、置顶、添加到歌单、创建电台、前往专辑与艺人、查看制作人员、分享歌词、从资料库删除',
+        '播放页三点菜单改成悬浮快捷菜单：缓存 / 收藏 / 更多、置顶、添加到歌单、创建电台、定时播放、前往艺人、关于、分享歌词、从资料库删除',
+        '快捷菜单里的「缓存」随缓存状态显示已缓存，「更多」打开原更多设置页',
         '封面、歌词、频谱、定时播放、音量增益、响度、桌面歌词等设置统一收进「设置 - 音乐播放」',
         '【修复】',
         '修复歌词页右下角播放按钮被底栏透明挡板盖住、点不动的问题'
@@ -6029,11 +6030,11 @@
     var html = '<div class="music-credits">' +
       (credits.length
         ? '<div class="music-credits-block">' + credits.map(function (line) { return '<p>' + esc(line) + '</p>'; }).join('') + '</div>'
-        : '<p class="music-credits-empty">这首歌没有附制作人员信息</p>') +
+        : '<p class="music-credits-empty">这首歌没有更多信息</p>') +
       '<div class="music-credits-block is-meta">' + meta.map(function (pair) {
         return '<p><span>' + esc(pair[0]) + '</span><strong>' + esc(pair[1]) + '</strong></p>';
       }).join('') + '</div></div>';
-    createModal({ title: '制作人员', body: html });
+    createModal({ title: '关于', body: html });
   }
 
   // 电台：把各个歌单里同歌手的歌收进一个新歌单，从当前这首开始播
@@ -6094,10 +6095,11 @@
 
   function musicMenuHtml(entry) {
     var cached = !!(entry.kept || entry.cacheDone);
+    var sleep = musicSleepInfo();
     return '<div class="mm-top">' +
-        musicMenuTopBtn('download', cached ? '已下载' : '下载', 'download') +
+        musicMenuTopBtn('cache', cached ? '已缓存' : '缓存', 'download') +
         musicMenuTopBtn('fav', entry.fav ? '已收藏' : '收藏', 'star', !!entry.fav) +
-        musicMenuTopBtn('share', '共享', 'share') +
+        musicMenuTopBtn('more', '更多', 'more') +
       '</div>' +
       '<div class="mm-sep"></div>' +
       musicMenuItem('pin', musicIsPinned(entry) ? '取消置顶歌曲' : '置顶歌曲', 'pin') +
@@ -6105,9 +6107,9 @@
       '<div class="mm-sep"></div>' +
       musicMenuItem('radio', '创建电台', 'radio') +
       '<div class="mm-sep"></div>' +
-      musicMenuItem('album', '前往专辑', 'disc', entry.album || '未填写专辑') +
+      musicMenuItem('sleep', '定时播放', 'clock', sleep ? (sleep.whole ? '播完这首' : musicSleepRemainText()) : '关闭') +
       musicMenuItem('artist', '前往艺人', 'user', entry.artist || '未填写歌手') +
-      musicMenuItem('credits', '查看制作人员', 'info') +
+      musicMenuItem('credits', '关于', 'info') +
       musicMenuItem('sharelyric', '分享歌词', 'lyrics') +
       '<div class="mm-sep"></div>' +
       musicMenuItem('delete', '从资料库删除', 'trash', '', true);
@@ -6145,6 +6147,15 @@
     musicMenuLayer = layer;
     var card = layer.querySelector('.mm-card');
     card.innerHTML = musicMenuHtml(entry);
+    // 菜单打开后补查一次缓存状态：已经下完但未标记的也显示「已缓存」
+    if (!(entry.kept || entry.cacheDone) && entry.source === 'url' && /^https?:\/\//i.test(String(entry.src || ''))) {
+      musicCacheReady(entry.src).then(function (done) {
+        if (!done || musicMenuLayer !== layer) return;
+        var btn = card.querySelector('[data-mm="cache"]');
+        var label = btn && btn.querySelector('span');
+        if (label) label.textContent = '已缓存';
+      }).catch(function () { });
+    }
 
     function place() {
       var rect = anchor && document.contains(anchor) ? anchor.getBoundingClientRect() : null;
@@ -6200,24 +6211,21 @@
       event.stopPropagation();
       var key = btn.getAttribute('data-mm');
       musicMenuClose();
-      if (key === 'download') musicCacheCurrent();
+      if (key === 'cache') musicCacheCurrent();
       else if (key === 'fav') {
         entry.fav = !entry.fav;
         persist();
         haptic();
         toast(entry.fav ? '已收藏' : '已取消收藏');
       }
-      else if (key === 'share') musicShareEntry(entry, false);
+      else if (key === 'more') openMusicMoreSheet();
       else if (key === 'pin') {
         if (musicIsPinned(entry)) musicUnpinEntry(entry);
         else musicPinEntry(entry.id);
       }
       else if (key === 'addto') openAddToSheet(entry.id);
       else if (key === 'radio') musicCreateRadio(entry);
-      else if (key === 'album') {
-        if (!entry.album) { toast('这首歌没有专辑信息'); return; }
-        openMusicSearchPage({ keyword: entry.album });
-      }
+      else if (key === 'sleep') openSleepSheet();
       else if (key === 'artist') {
         if (!entry.artist) { toast('这首歌没有歌手信息'); return; }
         openMusicSearchPage({ keyword: entry.artist });
@@ -18462,7 +18470,7 @@
   }
 
   // 播放相关的设置统一放在这里，播放页三点菜单只管歌曲快捷操作
-  function openMusicPlaybackPage() {
+  function musicPlaybackSettingsBody() {
     var entry = musicCurrent();
     var body = document.createElement('div');
     body.className = 'settings-list';
@@ -18511,7 +18519,23 @@
       }, 800);
     }, 'download');
     body.appendChild(cacheRow);
-    openPage({ title: '音乐播放', body: body });
+    return body;
+  }
+
+  function openMusicPlaybackPage() {
+    openPage({ title: '音乐播放', body: musicPlaybackSettingsBody() });
+  }
+
+  // 快捷菜单里的「更多」：打开原来那个「更多」设置页
+  function openMusicMoreSheet() {
+    var entry = musicCurrent();
+    if (!entry) { toast('还没有歌曲'); return; }
+    openSheet({
+      title: '更多',
+      titleSuffix: musicSourceLabel(entry),
+      body: musicPlaybackSettingsBody(),
+      className: 'more-sheet'
+    });
   }
 
   function openSettingsPage(options) {
