@@ -4,7 +4,7 @@
 
 <img src="ic_launcher.png" width="128" />
 
-![版本](https://img.shields.io/badge/版本-1.4.1-2f6bff?style=flat-square)
+![版本](https://img.shields.io/badge/版本-1.4.2-2f6bff?style=flat-square)
 ![平台](https://img.shields.io/badge/Android-7.0%2B-3ddc84?style=flat-square)
 ![体积](https://img.shields.io/badge/安装包-约%201.85%20MB-6b6f76?style=flat-square)
 ![语言](https://img.shields.io/badge/Java%20%2B%20WebView-原生-b07219?style=flat-square)
@@ -28,9 +28,9 @@
 <div align="center">
 
 ## 下载
-[![下载](https://img.shields.io/badge/下载-最新版-28a745?style=for-the-badge)](https://gitee.com/dingyiyun/Star-Pick/raw/master/xingshiqutu-1.4.1.apk)
-[![发行版](https://img.shields.io/badge/发行版-Release-25b364?style=for-the-badge)](https://gitee.com/dingyiyun/Star-Pick/releases/tag/v1.4.1)
-[![Android](https://img.shields.io/badge/下载-APK-green?style=for-the-badge)](https://gitee.com/dingyiyun/Star-Pick/releases/download/v1.4.1/xingshiqutu-1.4.1.apk)
+[![下载](https://img.shields.io/badge/下载-最新版-28a745?style=for-the-badge)](https://gitee.com/dingyiyun/Star-Pick/raw/master/xingshiqutu-1.4.2.apk)
+[![发行版](https://img.shields.io/badge/发行版-Release-25b364?style=for-the-badge)](https://gitee.com/dingyiyun/Star-Pick/releases/tag/v1.4.2)
+[![Android](https://img.shields.io/badge/下载-APK-green?style=for-the-badge)](https://gitee.com/dingyiyun/Star-Pick/releases/download/v1.4.2/xingshiqutu-1.4.2.apk)
 
 </div>
 
@@ -72,7 +72,7 @@
 pwsh -NoProfile -ExecutionPolicy Bypass -File "scripts\build_apk.ps1"
 
 # 产物：
-#   output\xingshiqutu-1.4.1.apk      安装包本体
+#   output\xingshiqutu-1.4.2.apk      安装包本体
 ```
 
 构建会把 `web/` 整个复制进 `android/assets/www` 再打包，所以改界面也必须重新构建，已安装的包不会自己变。
@@ -91,7 +91,7 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File "scripts\build_release.ps1"
 ### 安装
 
 ```bash
-adb install -r "output\xingshiqutu-1.4.1.apk"
+adb install -r "output\xingshiqutu-1.4.2.apk"
 ```
 
 或者把 APK 拷进手机点开安装，允许「安装未知来源应用」即可。
@@ -146,10 +146,10 @@ xingshi/
 │   ├── make_readme.mjs           # 生成两份 README
 │   └── git_snapshot.ps1          # 本地提交
 ├── output/                       # 每次发版的交付物
-│   ├── xingshiqutu-1.4.1.apk
+│   ├── xingshiqutu-1.4.2.apk
 │   ├── 发行版本/                  # 直接上传仓库
-│   │   ├── xingshiqutu-1.4.1.apk
-│   │   └── 更新日志-1.4.1.md
+│   │   ├── xingshiqutu-1.4.2.apk
+│   │   └── 更新日志-1.4.2.md
 │   ├── latest.json
 │   └── README.md
 ├── latest.json                   # 版本与下载信息
@@ -159,20 +159,12 @@ xingshi/
 
 ## 本版更新
 
-**【新增】**
-- 「宝贝回家」公益寻亲版块上线：解析页底部随机展示一条走失 / 寻亲信息，整张卡片可点开原始寻亲页
-- 解析页新增「字幕解析」模式：自己填 API Key 即可提取视频字幕，按句分段、可一键或分段复制
-- 在线搜索一次 30 首，底部「查看更多」继续翻；搜索结果与在线歌单详情页都能「全部播放」
-
 **【优化】**
-- 网易云乐评只在播放页出现，改成深色卡片，每 3 到 12 秒翻一张、最多叠三张
-- 没有封面或歌词的歌会自动去平台补齐，找不到隔 10 分钟再试
+- 播放页三点菜单改成悬浮快捷菜单：下载 / 收藏 / 共享、置顶、添加到歌单、创建电台、前往专辑与艺人、查看制作人员、分享歌词、从资料库删除
+- 封面、歌词、频谱、定时播放、音量增益、响度、桌面歌词等设置统一收进「设置 - 音乐播放」
 
 **【修复】**
-- 修好繁体界面反复闪烁、歌词页播放按钮点不动、在线歌单详情为空、歌单超 40 首丢歌、平台与播放来源选择重启丢失等问题
-
-**【其他】**
-- 星拾 Windows 端已上架，可在 https://gitee.com/dingyiyun/star-pick-pc 下载
+- 修复歌词页右下角播放按钮被底栏透明挡板盖住、点不动的问题
 
 ## 常见问题
 

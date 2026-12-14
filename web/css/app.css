@@ -9703,8 +9703,9 @@ body.overlay-open .tab-hit-shield { display: none; }
 .ms-list-head-copy strong { font-size: 16px; color: var(--ink); }
 .ms-list-head-copy small { font-size: 12px; color: var(--muted); }
 
-/* 歌词页全屏阅读：底部标签栏和右下角回到顶部按钮都收起来 */
+/* 歌词页全屏阅读：底部标签栏、底栏透明挡板和右下角回到顶部按钮都收起来 */
 body.is-lyric-view .tabbar,
+body.is-lyric-view .tab-hit-shield,
 body.is-lyric-view .scroll-jump {
   display: none !important;
 }
@@ -9728,4 +9729,47 @@ body.is-lyric-view .scroll-jump {
 .linkish { margin-top: 8px; padding: 0; border: 0; background: none; color: var(--accent); font-size: 13px; font-weight: 600; }
 /* 歌词页播放按钮必须高于歌词滚动层，否则点击会被 .lyric-view-lines 吃掉 */
 .lyric-view-lines { z-index: 1; }
-.lyric-view .lyric-view-play { position: fixed; z-index: 140; pointer-events: auto; }
+.lyric-view .lyric-view-play { position: fixed; z-index: 200; pointer-events: auto; touch-action: manipulation; }
+
+/* ---- 播放页三点快捷菜单（Apple Music 式浮层） ---- */
+.mm-layer { position: fixed; inset: 0; z-index: 320; }
+.mm-scrim { position: absolute; inset: 0; background: transparent; }
+.mm-card {
+  position: absolute;
+  width: 296px;
+  max-width: calc(100vw - 24px);
+  max-height: min(72vh, 560px);
+  overflow-y: auto;
+  padding: 6px;
+  border-radius: 20px;
+  background: rgba(28, 28, 30, 0.94);
+  color: #ffffff;
+  box-shadow: 0 22px 56px rgba(0, 0, 0, 0.46);
+  opacity: 0;
+  transform: translateY(-8px) scale(0.97);
+  transition: opacity 0.16s ease, transform 0.18s ease;
+  -webkit-backdrop-filter: blur(22px);
+  backdrop-filter: blur(22px);
+  overscroll-behavior: contain;
+}
+html[data-theme="dark"] .mm-card { background: rgba(44, 44, 46, 0.94); }
+.mm-layer.is-open .mm-card { opacity: 1; transform: none; }
+.mm-top { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; padding: 4px 2px 6px; }
+.mm-top-btn { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 4px 8px; border: 0; border-radius: 14px; background: transparent; color: #ffffff; font-size: 12px; line-height: 1; }
+.mm-top-btn .icon { width: 22px; height: 22px; }
+.mm-top-btn.is-on .icon { fill: currentColor; }
+.mm-top-btn:active { background: rgba(255, 255, 255, 0.09); }
+.mm-sep { height: 1px; margin: 4px 10px; background: rgba(255, 255, 255, 0.12); }
+.mm-item { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 46px; padding: 0 12px; border: 0; border-radius: 12px; background: transparent; color: #ffffff; font-size: 15px; text-align: left; }
+.mm-item:active { background: rgba(255, 255, 255, 0.09); }
+.mm-item .icon { width: 20px; height: 20px; flex: none; opacity: 0.92; }
+.mm-item-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.mm-item-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mm-item-sub { font-size: 12px; color: rgba(255, 255, 255, 0.55); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mm-item.is-danger { color: #ff5f57; }
+.music-credits { display: flex; flex-direction: column; gap: 16px; }
+.music-credits-block { display: flex; flex-direction: column; gap: 8px; }
+.music-credits-block p { margin: 0; font-size: 15px; line-height: 1.45; }
+.music-credits-empty { margin: 0; font-size: 14px; color: var(--text-3); }
+.music-credits-block.is-meta p { display: flex; justify-content: space-between; gap: 16px; font-size: 14px; }
+.music-credits-block.is-meta span { color: var(--text-3); }
