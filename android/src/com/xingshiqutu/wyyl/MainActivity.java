@@ -59,6 +59,8 @@ import android.provider.MediaStore;
 import android.provider.DocumentsContract;
 import android.provider.OpenableColumns;
 import android.provider.Settings;
+import android.security.keystore.KeyGenParameterSpec;
+import android.security.keystore.KeyProperties;
 import android.util.Base64;
 import android.util.Log;
 import android.view.Gravity;
@@ -91,6 +93,12 @@ import java.nio.ShortBuffer;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import javax.crypto.Cipher;
+import javax.crypto.KeyGenerator;
+import javax.crypto.SecretKey;
+import javax.crypto.spec.GCMParameterSpec;
+import javax.crypto.spec.SecretKeySpec;
+
 import java.io.BufferedInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -108,6 +116,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
+import java.security.KeyStore;
 import java.security.MessageDigest;
 import java.text.SimpleDateFormat;
 import java.util.Date;
@@ -128,6 +137,12 @@ public class MainActivity extends Activity {
   private static final String TAG = "Xingshi";
   private static final String APP_HOST = "appassets.local";
   private static final String DATA_FILE = "xingshi-data.json";
+  // 内置接口地址/密钥加密资源：web/assets/secrets.dat，格式 "XSSEC1" + 12 字节 IV + AES-256-GCM 密文与 tag。
+  private static final String SECRETS_ASSET = "www/assets/secrets.dat";
+  private static final String[] SECRETS_KEY_PARTS = { "7a993f8a97f9f31f", "ee05db51cd0b3061", "5a5cbca157ad0dec", "47f81f13ec9fd924" };
+  private static final byte[] SOUND_MAGIC = { 'X', 'S', 'S', 'C', '1' };
+  private static final String SOUND_KEY_ALIAS = "xingshi_sound_v1";
+  private static final int SOUND_GCM_IV = 12;
   private static final String PREFS = "xingshi_prefs";
   private static final String UPDATE_DIR = "updates";
   private static final String UPDATE_FILE = "xingshi-update.apk";
@@ -142,6 +157,8 @@ public class MainActivity extends Activity {
   private final Handler main = new Handler(Looper.getMainLooper());
   private final ExecutorService io = Executors.newFixedThreadPool(4);
   private boolean pageReady = false;
+  private final Object secretsLock = new Object();
+  private volatile String appSecretsCache = null;
   private String pendingAction = "";
   private static final int REQ_PICK_IMAGE = 4101;
   private static final int REQ_PICK_AUDIO = 4102;
@@ -335,6 +352,11 @@ public class MainActivity extends Activity {
     });
     setContentView(webView);
     webView.loadUrl("https://" + APP_HOST + "/index.html");
+    io.execute(new Runnable() {
+      @Override public void run() {
+        migrateSoundSources();
+      }
+    });
   }
 
   @Override
@@ -558,6 +580,146 @@ public class MainActivity extends Activity {
     File dir = new File(getFilesDir(), "sound");
     if (!dir.isDirectory()) dir.mkdirs();
     return dir;
+  }
+
+  // ---------------- 密钥/音源加密 ----------------
+
+  private static byte[] appSecretsKey() {
+    StringBuilder hex = new StringBuilder();
+    for (String part : SECRETS_KEY_PARTS) hex.append(part);
+    String text = hex.toString();
+    byte[] out = new byte[text.length() / 2];
+    for (int i = 0; i < out.length; i += 1) {
+      out[i] = (byte) Integer.parseInt(text.substring(i * 2, i * 2 + 2), 16);
+    }
+    return out;
+  }
+
+  private static byte[] decryptSecretAsset(byte[] data) throws Exception {
+    byte[] magic = "XSSEC1".getBytes(StandardCharsets.US_ASCII);
+    if (data == null || data.length < magic.length + SOUND_GCM_IV + 16) throw new IOException("内置配置损坏");
+    for (int i = 0; i < magic.length; i += 1) {
+      if (data[i] != magic[i]) throw new IOException("内置配置格式错误");
+    }
+    Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+    cipher.init(Cipher.DECRYPT_MODE, new SecretKeySpec(appSecretsKey(), "AES"),
+        new GCMParameterSpec(128, data, magic.length, SOUND_GCM_IV));
+    int offset = magic.length + SOUND_GCM_IV;
+    return cipher.doFinal(data, offset, data.length - offset);
+  }
+
+  private String appSecretsJson() {
+    if (appSecretsCache != null) return appSecretsCache;
+    synchronized (secretsLock) {
+      if (appSecretsCache != null) return appSecretsCache;
+      String result = "{}";
+      try {
+        byte[] raw = readAllBytes(getAssets().open(SECRETS_ASSET), 2 * 1024 * 1024);
+        result = new String(decryptSecretAsset(raw), StandardCharsets.UTF_8);
+      } catch (Exception error) {
+        Log.w(TAG, "appSecrets failed: " + error.getMessage());
+      }
+      appSecretsCache = result;
+      return result;
+    }
+  }
+
+  private static byte[] readAllBytes(InputStream stream, int maxBytes) throws IOException {
+    ByteArrayOutputStream out = new ByteArrayOutputStream();
+    try {
+      byte[] buffer = new byte[8192];
+      int read;
+      int total = 0;
+      while ((read = stream.read(buffer)) != -1) {
+        total += read;
+        if (total > maxBytes) throw new IOException("文件过大");
+        out.write(buffer, 0, read);
+      }
+    } finally {
+      try { stream.close(); } catch (Exception ignored) { }
+    }
+    return out.toByteArray();
+  }
+
+  private static SecretKey soundSourceKey() throws Exception {
+    KeyStore keyStore = KeyStore.getInstance("AndroidKeyStore");
+    keyStore.load(null);
+    if (keyStore.containsAlias(SOUND_KEY_ALIAS)) {
+      return (SecretKey) keyStore.getKey(SOUND_KEY_ALIAS, null);
+    }
+    KeyGenerator generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore");
+    generator.init(new KeyGenParameterSpec.Builder(SOUND_KEY_ALIAS,
+        KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
+        .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+        .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+        .setKeySize(256)
+        .build());
+    return generator.generateKey();
+  }
+
+  private static boolean isSoundEncrypted(byte[] data) {
+    if (data == null || data.length < SOUND_MAGIC.length) return false;
+    for (int i = 0; i < SOUND_MAGIC.length; i += 1) {
+      if (data[i] != SOUND_MAGIC[i]) return false;
+    }
+    return true;
+  }
+
+  private static byte[] encryptSoundBytes(byte[] plain) throws Exception {
+    Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+    cipher.init(Cipher.ENCRYPT_MODE, soundSourceKey());
+    byte[] iv = cipher.getIV();
+    byte[] body = cipher.doFinal(plain);
+    ByteArrayOutputStream out = new ByteArrayOutputStream(SOUND_MAGIC.length + iv.length + body.length);
+    out.write(SOUND_MAGIC);
+    out.write(iv);
+    out.write(body);
+    return out.toByteArray();
+  }
+
+  // 兼容旧版本留下的明文音源：没有魔数就按明文返回。
+  private static byte[] decryptSoundBytes(byte[] data) throws Exception {
+    if (!isSoundEncrypted(data)) return data;
+    if (data.length < SOUND_MAGIC.length + SOUND_GCM_IV + 16) throw new IOException("播放来源文件损坏");
+    Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+    cipher.init(Cipher.DECRYPT_MODE, soundSourceKey(),
+        new GCMParameterSpec(128, data, SOUND_MAGIC.length, SOUND_GCM_IV));
+    int offset = SOUND_MAGIC.length + SOUND_GCM_IV;
+    try {
+      return cipher.doFinal(data, offset, data.length - offset);
+    } catch (Exception error) {
+      throw new IOException("播放来源解密失败");
+    }
+  }
+
+  private static void writeSoundFile(File target, byte[] encrypted) throws IOException {
+    File tmp = new File(target.getParentFile(), target.getName() + ".tmp");
+    OutputStream stream = new FileOutputStream(tmp);
+    try {
+      stream.write(encrypted);
+    } finally {
+      try { stream.close(); } catch (Exception ignored) { }
+    }
+    if (!tmp.renameTo(target)) {
+      if (target.isFile()) target.delete();
+      if (!tmp.renameTo(target)) {
+        tmp.delete();
+        throw new IOException("保存播放来源失败");
+      }
+    }
+  }
+
+  private void migrateSoundSources() {
+    File[] files = soundDir().listFiles();
+    if (files == null) return;
+    for (File file : files) {
+      try {
+        if (file == null || !file.isFile() || !file.getName().endsWith(".js")) continue;
+        byte[] data = readFileBytes(file, 4 * 1024 * 1024 + 64);
+        if (isSoundEncrypted(data)) continue;
+        writeSoundFile(file, encryptSoundBytes(data));
+      } catch (Exception ignored) { }
+    }
   }
 
   private static void musicEqRelease() {
@@ -1845,12 +2007,7 @@ public class MainActivity extends Activity {
       if (text.trim().isEmpty()) throw new IOException("文件是空的");
       String key = "s" + System.currentTimeMillis() + "-" + (int) (Math.random() * 900 + 100);
       target = new File(soundDir(), key + ".js");
-      OutputStream stream = new FileOutputStream(target);
-      try {
-        stream.write(text.getBytes(StandardCharsets.UTF_8));
-      } finally {
-        try { stream.close(); } catch (Exception ignored) { }
-      }
+      writeSoundFile(target, encryptSoundBytes(text.getBytes(StandardCharsets.UTF_8)));
       String name = display == null ? "" : display.trim();
       if (name.isEmpty()) name = "播放来源";
       name = name.replaceAll("(?i)\\.js$", "");
@@ -2114,6 +2271,9 @@ public class MainActivity extends Activity {
       return new WebResourceResponse("text/plain", "UTF-8", new java.io.ByteArrayInputStream("forbidden".getBytes()));
     }
     String relative = path.startsWith("/") ? path.substring(1) : path;
+    if ("assets/secrets.dat".equals(relative)) {
+      return new WebResourceResponse("text/plain", "UTF-8", new java.io.ByteArrayInputStream("not found".getBytes()));
+    }
     try {
       InputStream stream = getAssets().open("www/" + relative);
       String mime = guessMime(relative);
@@ -2726,7 +2886,21 @@ public class MainActivity extends Activity {
   private boolean isAllowedApiHost(String host) {
     if (host == null) return false;
     String h = host.toLowerCase(Locale.ROOT);
-    return h.equals("api.xiaotuo.net") || h.equals("api.videoparse.cn") || h.equals("gitee.com") || h.equals("raw.gitee.com") || h.equals("www.gitee.com") || h.equals("suo.run") || h.equals("www.boltp.com") || h.equals("boltp.com");
+    if (h.equals("api.videoparse.cn") || h.equals("gitee.com") || h.equals("raw.gitee.com") || h.equals("www.gitee.com") || h.equals("suo.run") || h.equals("www.boltp.com") || h.equals("boltp.com")) return true;
+    // 内置接口域名不写死在代码里，从加密配置里取。
+    try {
+      JSONObject secrets = new JSONObject(appSecretsJson());
+      Iterator<String> names = secrets.keys();
+      while (names.hasNext()) {
+        String value = secrets.optString(names.next(), "");
+        if (!value.startsWith("https://")) continue;
+        try {
+          String secretHost = new URL(value).getHost().toLowerCase(Locale.ROOT);
+          if (h.equals(secretHost)) return true;
+        } catch (Exception ignored) { }
+      }
+    } catch (Exception ignored) { }
+    return false;
   }
 
   private void openExternalUrl(String url) {
@@ -2848,6 +3022,11 @@ public class MainActivity extends Activity {
 
 
   private class Bridge {
+    @JavascriptInterface
+    public String appSecrets() {
+      return appSecretsJson();
+    }
+
     @JavascriptInterface
     public String getEnv() {
       return envJson().toString();
@@ -3801,12 +3980,7 @@ public class MainActivity extends Activity {
             if (content.length() > 4 * 1024 * 1024) throw new IOException("配置内容超过 4MB");
             String key = "s" + System.currentTimeMillis() + "-" + (int) (Math.random() * 900 + 100);
             target = new File(soundDir(), key + ".js");
-            OutputStream stream = new FileOutputStream(target);
-            try {
-              stream.write(content.getBytes(StandardCharsets.UTF_8));
-            } finally {
-              try { stream.close(); } catch (Exception ignored) { }
-            }
+            writeSoundFile(target, encryptSoundBytes(content.getBytes(StandardCharsets.UTF_8)));
             String display = label.isEmpty() ? "播放来源" : label.replaceAll("(?i)\\.js$", "");
             out = new JSONObject();
             out.put("ok", true);
@@ -3851,12 +4025,16 @@ public class MainActivity extends Activity {
           try {
             File file = new File(soundDir(), sourceKey + ".js");
             if (!file.isFile()) throw new IOException("播放来源文件不存在");
-            byte[] bytes = readFileBytes(file, 4 * 1024 * 1024);
+            byte[] raw = readFileBytes(file, 4 * 1024 * 1024 + 64);
+            byte[] bytes = decryptSoundBytes(raw);
+            if (!isSoundEncrypted(raw)) {
+              try { writeSoundFile(file, encryptSoundBytes(raw)); } catch (Exception ignored) { }
+            }
             out = new JSONObject();
             out.put("ok", true);
             out.put("text", decodeText(bytes));
             out.put("name", sourceKey);
-            out.put("size", file.length());
+            out.put("size", bytes.length);
           } catch (Exception error) {
             out = fail(error.getMessage() == null ? "读取播放来源失败" : error.getMessage());
           }

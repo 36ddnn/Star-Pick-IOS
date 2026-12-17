@@ -213,6 +213,15 @@ window.XingshiNative = {
       return JSON.stringify(env);
     },
     getAppInfo: function () { return this.getEnv(); },
+    appSecrets: function () {
+      try {
+        var raw = atob('A2NOR1EfEFQvDgAADRk7FR9KUw1PBxcfCBpUSFwJGURDFwoKFx0bCF0GDFlCGBoSWkVkR1NKHlQULQIIExweLBYRSxdNTVZaSVFbVl5RWxxfClZGGQhaVUBaREsIC1ZTHktCbVNIS08PBwk+CgVMXVNKAVkZHxBRV0YPFxpGEUQMABceF0cAAgdHC08FBUFHcklORREKAUcmChpJQklMUkJZURhcQlpZSVsLUl4JCBlfXFFGHgwKUksOSwFnT0NJFg87FR9KUw1PBxcfCBpUSFwJGURDFwoKFx0bCF0GDFlCDAwGFQwAE1FEYw1NTQ0NMwwXRUlISxhcXlteSURXVUJaDBhADgJfSlpcShUNDRhVCUFHcklORQAdC1kEGw8OORkHRUlIS0UZGxMYQkZBBgMBR1UEDgwfDQZACRYcRl4YDQ4CDEtkGnk=');
+        var key = 'xingshi-mock';
+        var out = '';
+        for (var i = 0; i < raw.length; i += 1) out += String.fromCharCode(raw.charCodeAt(i) ^ key.charCodeAt(i % key.length));
+        return out;
+      } catch (e) { return '{}'; }
+    },
     takeLaunchAction: function () { var action = launchAction; launchAction = ''; return action; },
     nativeReady: function () { },
     setBarHidden: function () { return ''; },

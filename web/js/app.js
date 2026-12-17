@@ -2,7 +2,7 @@
   'use strict';
 
   const APP_VERSION = "1.4.3";
-  var APP_VERSION_CODE = 370;
+  var APP_VERSION_CODE = 371;
   var REMOTE_BASE = 'https://gitee.com/dingyiyun/Star-Pick/raw/master';
   var REPO_PAGE = 'https://gitee.com/dingyiyun/Star-Pick';
   var API_BASE = 'https://api.videoparse.cn';
@@ -61,7 +61,8 @@
       version: '1.4.3',
       notes: [
         '【新增】',
-        '网易云 VIP 登录态或播放来源选「其他配置」时，歌曲解析失败会自动启用网易云备选方案取直链'
+        '网易云 VIP 登录态或播放来源选「其他配置」时，歌曲解析失败会自动启用网易云备选方案取直链',
+        '内置接口地址与密钥改为加密存储；导入的播放来源脚本加密保存，读取时由系统密钥解密'
       ]
     },
     {
@@ -294,6 +295,18 @@
   ];
 
   var Native = window.XingshiNative || null;
+
+  // 接口地址与密钥来自加密资源 web/assets/secrets.dat，由原生层解出后经桥接传入；
+  // 网页源码里不保留任何明文 key。
+  var AppSecrets = {};
+  if (Native && typeof Native.appSecrets === 'function') {
+    try {
+      var rawSecrets = Native.appSecrets();
+      if (rawSecrets) AppSecrets = JSON.parse(rawSecrets) || {};
+    } catch (error) {
+      AppSecrets = {};
+    }
+  }
 
   var state = {
     data: null,
@@ -12257,9 +12270,9 @@
     return '';
   }
 
-  // 备选方案：api.xiaotuo.net/wyy 按网易云歌曲 ID 解析直链，带上网易云登录 cookie 可拿 VIP 歌曲
-  var WYY_BACKUP_URL = 'https://api.xiaotuo.net/wyy';
-  var WYY_BACKUP_KEY = '511851-9212e5-aa4232-fed58f';
+  // 备选方案：按网易云歌曲 ID 解析直链，带上网易云登录 cookie 可拿 VIP 歌曲
+  var WYY_BACKUP_URL = AppSecrets.wyyBackupUrl || '';
+  var WYY_BACKUP_KEY = AppSecrets.wyyBackupKey || '';
 
   function wyyBackupApplies() {
     var wyInfo = onlineLoginInfo('wy');
@@ -12299,7 +12312,7 @@
   }
 
   async function wyyBackupUrl(item) {
-    if (!wyyBackupApplies()) return '';
+    if (!wyyBackupApplies() || !WYY_BACKUP_URL || !WYY_BACKUP_KEY) return '';
     var id = await wyyBackupFindId(item);
     if (!id) return '';
     var params = 'apikey=' + encodeURIComponent(WYY_BACKUP_KEY) + '&id=' + encodeURIComponent(id);
@@ -21173,7 +21186,7 @@
     return { ok: false, free: false };
   }
 
-  var SUBTITLE_API = 'https://api.xiaotuo.net/submit';
+  var SUBTITLE_API = AppSecrets.subtitleApi || '';
   var SUBTITLE_ERRORS = {
     100: '还没填写 API Key',
     101: 'API Key 无效，或没有绑定这个接口',
@@ -21397,6 +21410,10 @@
 
   async function runSubtitleParse(url, input) {
     var key = subtitleKey();
+    if (!SUBTITLE_API) {
+      toast('字幕接口暂不可用');
+      return;
+    }
     if (!key) {
       toast('请先填写字幕接口的 API Key');
       var keyInput = document.getElementById('subKeyInput');
@@ -22745,10 +22762,10 @@
   }
 
   // ---------------- 宝贝回家（公益寻亲信息） ----------------
-  // 接口：GET https://api.xiaotuo.net/bbhj ，随机返回一条走失 / 寻亲信息，需要 apikey。
+  // 接口：随机返回一条走失 / 寻亲信息，需要 apikey。
   // 不写入任何本地存储，每次进解析页都重新取；有解析结果时整块让位。
-  var BBHJ_URL = 'https://api.xiaotuo.net/bbhj';
-  var BBHJ_KEY = '511851-9212e5-aa4232-fed58f';
+  var BBHJ_URL = AppSecrets.bbhjUrl || '';
+  var BBHJ_KEY = AppSecrets.bbhjKey || '';
   var bbhjSeq = 0;
   var bbhjSource = '';
 
@@ -22839,7 +22856,7 @@
 
   async function bbhjLoad() {
     var panel = bbhjPanel();
-    if (!panel || !BBHJ_KEY || bbhjHasResult()) { bbhjSync(); return; }
+    if (!panel || !BBHJ_URL || !BBHJ_KEY || bbhjHasResult()) { bbhjSync(); return; }
     var seq = ++bbhjSeq;
     if (!panel.querySelector('.bbhj-body')) {
       panel.innerHTML = bbhjHeadHtml() + '<p class="bbhj-empty">正在获取寻亲信息…</p>';
@@ -22903,8 +22920,8 @@
     bbhjLoad();
   }
   // ---------------- 网易云乐评：播放页顶部堆叠翻牌（每 10 秒一张） ----------------
-  var NF_KEY = '511851-9212e5-aa4232-fed58f';
-  var NF_URL = 'https://api.xiaotuo.net/comment';
+  var NF_KEY = AppSecrets.nfKey || '';
+  var NF_URL = AppSecrets.nfUrl || '';
   var NF_MIN_GAP = 3000;
   var NF_MAX_GAP = 12000;
   var NF_MAX_CARDS = 3;
@@ -23041,6 +23058,7 @@
   }
 
   function nfFetchComment() {
+    if (!NF_URL || !NF_KEY) return Promise.resolve(null);
     var url = NF_URL + '?apikey=' + encodeURIComponent(NF_KEY);
     return httpFetch('GET', url, '', '', { 'Accept': 'application/json' }, 15000).then(function (response) {
       var body = response && response.body;
