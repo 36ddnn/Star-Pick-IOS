@@ -1,10 +1,10 @@
 {
-  "version": "1.4.2",
-  "versionCode": 369,
-  "publishedAt": "2026-12-14",
+  "version": "1.4.3",
+  "versionCode": 370,
+  "publishedAt": "2026-12-17",
   "force": 0,
-  "content": "优化了一些UI",
-  "url": "https://gitee.com/dingyiyun/Star-Pick/raw/master/xingshiqutu-1.4.2.apk",
+  "content": "在网易云 VIP 登录状态或播放来源选「其他配置」时，歌曲解析失败自动启用网易云备选方案获取播放直链。",
+  "url": "https://gitee.com/dingyiyun/Star-Pick/raw/master/xingshiqutu-1.4.3.apk",
   "size": 1948907,
-  "sha256": "b68bcaa66c1e74a88a1083001d9703b0e61b409b550771cdbc57ed76c004f482"
+  "sha256": "51d3215e65d16a08898041c4f34a70fb673aefe2fb85c87d2716baddfdae09b7"
 }

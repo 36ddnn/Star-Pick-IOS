@@ -1,8 +1,8 @@
 (function () {
   'use strict';
 
-  const APP_VERSION = "1.4.2";
-  var APP_VERSION_CODE = 369;
+  const APP_VERSION = "1.4.3";
+  var APP_VERSION_CODE = 370;
   var REMOTE_BASE = 'https://gitee.com/dingyiyun/Star-Pick/raw/master';
   var REPO_PAGE = 'https://gitee.com/dingyiyun/Star-Pick';
   var API_BASE = 'https://api.videoparse.cn';
@@ -57,6 +57,13 @@
   var MAX_SAVES = 60;
   var MAX_RECORDS = 80;
   var CHANGELOG = [
+    {
+      version: '1.4.3',
+      notes: [
+        '【新增】',
+        '网易云 VIP 登录态或播放来源选「其他配置」时，歌曲解析失败会自动启用网易云备选方案取直链'
+      ]
+    },
     {
       version: '1.4.2',
       notes: [
@@ -12250,6 +12257,72 @@
     return '';
   }
 
+  // 备选方案：api.xiaotuo.net/wyy 按网易云歌曲 ID 解析直链，带上网易云登录 cookie 可拿 VIP 歌曲
+  var WYY_BACKUP_URL = 'https://api.xiaotuo.net/wyy';
+  var WYY_BACKUP_KEY = '511851-9212e5-aa4232-fed58f';
+
+  function wyyBackupApplies() {
+    var wyInfo = onlineLoginInfo('wy');
+    if (wyInfo && wyInfo.vip) return true;
+    return msSourcePref() === 'config';
+  }
+
+  async function wyyBackupFindId(item) {
+    var id = String(item.id || '').replace(/^MUSIC_/, '').trim();
+    if (item.platform === 'wy' && /^\d+$/.test(id)) return id;
+    var name = String(item.name || '').trim();
+    if (!name) return '';
+    var singer = String(item.singer || '').trim();
+    try {
+      // 接口只认网易云 ID：其他平台的歌先按歌名 + 歌手搜一次网易云，挑最接近的一首
+      var list = await onlineSearchWy(singer ? name + ' ' + singer : name, 1);
+      if (!Array.isArray(list) || !list.length) return '';
+      var lowerName = name.toLowerCase();
+      var singerParts = singer.toLowerCase().split(/[\/,、\s]+/).filter(Boolean);
+      var best = null;
+      var bestScore = 0;
+      for (var i = 0; i < list.length && i < 10; i += 1) {
+        var song = list[i];
+        var songName = String(song.name || '').trim().toLowerCase();
+        var score = 0;
+        if (songName === lowerName) score += 4;
+        else if (songName.indexOf(lowerName) >= 0 || lowerName.indexOf(songName) >= 0) score += 2;
+        var songSinger = String(song.singer || '').toLowerCase();
+        for (var s = 0; s < singerParts.length; s += 1) {
+          if (songSinger.indexOf(singerParts[s]) >= 0) { score += 1; break; }
+        }
+        if (score > bestScore) { bestScore = score; best = song; }
+      }
+      if (best && best.id) return String(best.id);
+    } catch (error) { }
+    return '';
+  }
+
+  async function wyyBackupUrl(item) {
+    if (!wyyBackupApplies()) return '';
+    var id = await wyyBackupFindId(item);
+    if (!id) return '';
+    var params = 'apikey=' + encodeURIComponent(WYY_BACKUP_KEY) + '&id=' + encodeURIComponent(id);
+    if (onlineLoginInfo('wy')) {
+      var cookie = onlineCookieHeader('wy');
+      if (cookie) params += '&cookie=' + encodeURIComponent(cookie);
+    }
+    try {
+      // 不能用 onlineFetch：它会把网易云 cookie 也塞进请求头，这里只需按文档把 cookie 放 query
+      var res = await httpFetch('GET', WYY_BACKUP_URL + '?' + params, '', '', { 'User-Agent': 'Mozilla/5.0 (Linux; Android 13)' }, 15000);
+      var json = safeJson(responseText(res), null);
+      var data = (json && (json.data || json.result)) || {};
+      var url = String(data.url || (data.data && data.data.url) || '');
+      if (/^https?:\/\//.test(url)) {
+        var encodeType = String(data.encode_type || '').toLowerCase();
+        lastResolveQuality = encodeType.indexOf('flac') >= 0 ? 'flac' : (Number(data.size) > 6000000 ? '320k' : '128k');
+        return url;
+      }
+    } catch (error) { }
+    if (lastSourceTrace) lastSourceTrace.push('备选方案失败');
+    return '';
+  }
+
   async function onlineResolveCore(item) {
     if (!item) return '';
     if (onlineBlockWithoutLogin(item.platform)) return '';
@@ -12284,6 +12357,9 @@
     if (first) return first;
     var second = preferConfig ? await tryPlatformDirect() : await tryConfigSources();
     if (second) return second;
+    // 网易云 VIP 登录态或「其他配置」播放来源解析失败时，走网易云备选接口
+    var backup = await wyyBackupUrl(item);
+    if (backup) return backup;
     // 公开接口也拿不到时，走网易云外链跳转：会 302 到可直接播放的 mp3，非 VIP 也能出声
     if (item.platform === 'wy') {
       var outer = 'https://music.163.com/song/media/outer/url?id=' + encodeURIComponent(item.id) + '.mp3';
