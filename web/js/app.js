@@ -2,7 +2,7 @@
   'use strict';
 
   const APP_VERSION = "1.4.3";
-  var APP_VERSION_CODE = 372;
+  var APP_VERSION_CODE = 373;
   var REMOTE_BASE = 'https://gitee.com/dingyiyun/Star-Pick/raw/master';
   var REPO_PAGE = 'https://gitee.com/dingyiyun/Star-Pick';
   var API_BASE = 'https://api.videoparse.cn';
@@ -60,10 +60,7 @@
     {
       version: '1.4.3',
       notes: [
-        '【新增】',
-        '网易云 VIP 登录态或播放来源选「其他配置」时，歌曲解析失败会自动启用网易云备选方案取直链',
-        '内置接口地址与密钥改为加密存储；导入的播放来源脚本加密保存，读取时由系统密钥解密',
-        '播放列表顶部提示条下方新增「我的收藏」独立入口，点击直接加载收藏歌单'
+        '优化了音乐播放器体验。'
       ]
     },
     {
