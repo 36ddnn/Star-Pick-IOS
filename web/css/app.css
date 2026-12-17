@@ -9292,6 +9292,39 @@ body.music-landscape .mp-land:not(.is-rotated) { padding-left: 48px; box-sizing:
 }
 .music-pl-help-close:active { background: var(--line); }
 
+/* 播放列表顶部「我的收藏」独立入口，紧接在提示条下面 */
+.music-pl-fav {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: auto;
+  margin: 8px 16px 0;
+  padding: 12px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+}
+.music-pl-fav > .icon:first-child {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--muted);
+}
+.music-pl-fav > span { flex: 1; min-width: 0; font-weight: 600; }
+.music-pl-fav > em {
+  flex: none;
+  font-size: 11px;
+  font-style: normal;
+  color: var(--muted);
+}
+.music-pl-fav > .icon:last-child { flex: none; color: var(--muted); }
+.music-pl-fav:active { background: var(--line); }
+
 .run-log-actions {
   display: flex;
   gap: 8px;

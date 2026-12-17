@@ -2,7 +2,7 @@
   'use strict';
 
   const APP_VERSION = "1.4.3";
-  var APP_VERSION_CODE = 371;
+  var APP_VERSION_CODE = 372;
   var REMOTE_BASE = 'https://gitee.com/dingyiyun/Star-Pick/raw/master';
   var REPO_PAGE = 'https://gitee.com/dingyiyun/Star-Pick';
   var API_BASE = 'https://api.videoparse.cn';
@@ -62,7 +62,8 @@
       notes: [
         '【新增】',
         '网易云 VIP 登录态或播放来源选「其他配置」时，歌曲解析失败会自动启用网易云备选方案取直链',
-        '内置接口地址与密钥改为加密存储；导入的播放来源脚本加密保存，读取时由系统密钥解密'
+        '内置接口地址与密钥改为加密存储；导入的播放来源脚本加密保存，读取时由系统密钥解密',
+        '播放列表顶部提示条下方新增「我的收藏」独立入口，点击直接加载收藏歌单'
       ]
     },
     {
@@ -13699,6 +13700,17 @@
       '</div>';
   }
 
+  // 我的收藏入口：单独一行放在顶部提示条下方，点击整页加载收藏歌单
+  function playlistFavHtml() {
+    var current = musicListCurrent();
+    if (current.id === MUSIC_FAV_ID) return '';
+    return '<button class="music-pl-fav" type="button" data-pl-fav>' +
+      icon('star') + '<span>我的收藏</span>' +
+      '<em>' + musicFavSongs().length + ' 首</em>' +
+      icon('chevron', 'icon-14') +
+    '</button>';
+  }
+
   function renderPlaylist(body) {
     var list = musicListCurrent();
     var songs = musicSongs(list.id);
@@ -13723,7 +13735,7 @@
     var sortLabel = sortInfo.key === 'manual' ? '默认顺序' : musicSortText(list);
     var sortCls = 'music-pl-sort' + (sortInfo.key !== 'manual' ? ' is-sorted' : '') + (sortInfo.dir === -1 ? ' is-reverse' : '');
     var multiCls = 'music-pl-sort' + (playlistSelect.active ? ' is-on' : '');
-    body.innerHTML = playlistHelpHtml() + playlistHeadHtml(list, songs.length) +
+    body.innerHTML = playlistHelpHtml() + playlistFavHtml() + playlistHeadHtml(list, songs.length) +
       '<div class="music-pl-sec"><span class="music-pl-sec-left"><span class="music-pl-count">' + songs.length + ' 首</span></span><span class="music-pl-sec-right">' +
         '<button class="' + multiCls + '" type="button" data-pl-multi aria-label="' + (playlistSelect.active ? '取消多选' : '多选') + '" title="' + (playlistSelect.active ? '取消多选' : '多选') + '">' + icon('multi', 'icon-14') + '</button>' +
         (virtualList ? '' : '<button class="' + sortCls + '" type="button" data-pl-sort aria-label="' + esc(sortLabel) + '，点击切换排序" title="' + esc(sortLabel) + '">' + icon('sort') + '</button>') +
@@ -13809,6 +13821,10 @@
         if (event.target.closest('[data-pl-sort]')) { openPlaylistSort(); return; }
         if (event.target.closest('[data-pl-clear]')) { musicRecentClear(); return; }
 
+        if (event.target.closest('[data-pl-fav]')) {
+          if (musicSwitchList(MUSIC_FAV_ID)) toast('已切换到「我的收藏」');
+          return;
+        }
         if (event.target.closest('[data-pl-switch]')) { openPlaylistPicker(); return; }
         if (event.target.closest('[data-pl-more]')) { openPlaylistSheet(); return; }
         var del = event.target.closest('[data-music-delete]');
@@ -14338,6 +14354,19 @@
     });
   }
 
+  // 切换歌单：弹窗选择和播放列表顶部的「我的收藏」入口共用，保证行为一致
+  function musicSwitchList(id) {
+    var current = musicListCurrent();
+    if (!id || id === current.id) return false;
+    musicStop();
+    musicSettings().listId = id;
+    var songs = musicSongs(id);
+    musicSettings().currentId = songs[0] ? songs[0].id : '';
+    persist();
+    musicRefresh();
+    return true;
+  }
+
   function openPlaylistPicker() {
     var current = musicListCurrent();
     var demoRow = musicSettings().demoHintHidden ? '' :
@@ -14376,13 +14405,7 @@
       if (!action) return;
       var id = action.getAttribute('data-pick-list');
       sheet.close();
-      if (id === current.id) return;
-      musicStop();
-      musicSettings().listId = id;
-      var songs = musicSongs(id);
-      musicSettings().currentId = songs[0] ? songs[0].id : '';
-      persist();
-      musicRefresh();
+      if (!musicSwitchList(id)) return;
       toast('已切换到「' + (musicListById(id) || current).name + '」');
     });
   }

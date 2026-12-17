@@ -1,10 +1,10 @@
 {
   "version": "1.4.3",
-  "versionCode": 371,
+  "versionCode": 372,
   "publishedAt": "2026-12-17",
   "force": 0,
-  "content": "在网易云 VIP 登录状态或播放来源选「其他配置」时，歌曲解析失败自动启用网易云备选方案获取播放直链；内置接口地址与密钥改为加密存储，导入的播放来源脚本加密保存。",
+  "content": "在网易云 VIP 登录状态或播放来源选「其他配置」时，歌曲解析失败自动启用网易云备选方案获取播放直链；内置接口地址与密钥改为加密存储，导入的播放来源脚本加密保存；播放列表顶部提示条下方新增「我的收藏」独立入口，点击直接加载收藏歌单。",
   "url": "https://gitee.com/dingyiyun/Star-Pick/raw/master/xingshiqutu-1.4.3.apk",
   "size": 1953078,
-  "sha256": "6bb5997435a3ae098b93a2791a5c6413693ea829949654b2ab859c7dd0328b02"
+  "sha256": "a0a832fef5ddf00da511e5079b8dd69faad004d05db67e405c8ffd18caf9a3ad"
 }
