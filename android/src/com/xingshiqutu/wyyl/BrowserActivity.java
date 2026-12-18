@@ -100,6 +100,10 @@ public class BrowserActivity extends Activity {
     private TextView adTimerView;
     private FrameLayout adIdleOverlay;
     private boolean adIdleShown;
+    private long adOverlayTouchStartAt;
+    private float adOverlayTouchStartX;
+    private float adOverlayTouchStartY;
+    private boolean adOverlayMoved;
     private Handler adHandler;
     private final Runnable adTick = new Runnable() {
         @Override public void run() {
@@ -323,8 +327,8 @@ public class BrowserActivity extends Activity {
         holder.addView(webView, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         loadingOverlay.bringToFront();
         if (adRewardMode) {
-            attachAdIdleOverlay(holder);
             attachAdTimerView(holder);
+            attachAdIdleOverlay(holder);
             webView.setOnTouchListener(new View.OnTouchListener() {
                 @Override public boolean onTouch(View v, MotionEvent event) {
                     recordAdInteraction();
@@ -347,7 +351,20 @@ public class BrowserActivity extends Activity {
         overlay.setClickable(true);
         overlay.setOnTouchListener(new View.OnTouchListener() {
             @Override public boolean onTouch(View v, MotionEvent event) {
-                if (event.getAction() == MotionEvent.ACTION_DOWN) recordAdInteraction();
+                int action = event.getActionMasked();
+                if (action == MotionEvent.ACTION_DOWN) {
+                    adOverlayTouchStartAt = SystemClock.uptimeMillis();
+                    adOverlayTouchStartX = event.getX();
+                    adOverlayTouchStartY = event.getY();
+                    adOverlayMoved = false;
+                } else if (action == MotionEvent.ACTION_MOVE) {
+                    float dx = event.getX() - adOverlayTouchStartX;
+                    float dy = event.getY() - adOverlayTouchStartY;
+                    if (Math.hypot(dx, dy) > dp(24)) adOverlayMoved = true;
+                } else if (action == MotionEvent.ACTION_UP) {
+                    long duration = SystemClock.uptimeMillis() - adOverlayTouchStartAt;
+                    if (adOverlayMoved && duration >= 500L) recordAdInteraction();
+                }
                 return true;
             }
         });
@@ -365,23 +382,15 @@ public class BrowserActivity extends Activity {
         box.addView(message, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        TextView resume = new TextView(this);
-        resume.setText("继续浏览");
-        resume.setTextSize(14);
-        resume.setTextColor(Color.rgb(20, 28, 38));
-        resume.setGravity(Gravity.CENTER);
-        resume.setPadding(dp(16), dp(8), dp(16), dp(8));
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(Color.WHITE);
-        bg.setCornerRadius(dp(16));
-        resume.setBackground(bg);
-        resume.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { recordAdInteraction(); }
-        });
-        LinearLayout.LayoutParams resumeParams = new LinearLayout.LayoutParams(
+        TextView hint = new TextView(this);
+        hint.setText("滑动屏幕至少 500 毫秒后继续计时");
+        hint.setTextSize(14);
+        hint.setTextColor(Color.rgb(225, 230, 238));
+        hint.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams hintParams = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        resumeParams.topMargin = dp(16);
-        box.addView(resume, resumeParams);
+        hintParams.topMargin = dp(12);
+        box.addView(hint, hintParams);
 
         FrameLayout.LayoutParams boxParams = new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
