@@ -9835,27 +9835,36 @@ html[data-theme="dark"] .mm-card { background: rgba(44, 44, 46, 0.94); }
 }
 .notice-track {
   display: flex;
-  align-items: center;
-  width: max-content;
-  height: 100%;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  height: max-content;
   animation: notice-marquee 18s linear infinite;
   will-change: transform;
 }
 .home-notice.is-paused .notice-track { animation-play-state: paused; }
 .notice-group {
   display: flex;
-  align-items: center;
-  height: 100%;
+  flex-direction: column;
+  width: 100%;
+  flex: none;
 }
 .notice-item {
-  display: inline-flex;
+  display: flex;
   align-items: center;
+  width: 100%;
   height: 36px;
   padding: 0 16px;
   color: var(--ink);
   font-size: 13px;
   line-height: 20px;
   white-space: nowrap;
+  text-align: left;
+}
+.notice-item .notice-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .notice-ad {
   margin-right: 4px;
@@ -9863,8 +9872,8 @@ html[data-theme="dark"] .mm-card { background: rgba(44, 44, 46, 0.94); }
   font-weight: 600;
 }
 @keyframes notice-marquee {
-  from { transform: translateX(0); }
-  to { transform: translateX(-50%); }
+  from { transform: translateY(0); }
+  to { transform: translateY(-50%); }
 }
 @media (prefers-reduced-motion: reduce) {
   .notice-track { animation: none; }

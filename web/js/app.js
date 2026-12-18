@@ -2,7 +2,7 @@
   'use strict';
 
   const APP_VERSION = "1.4.4";
-  var APP_VERSION_CODE = 374;
+  var APP_VERSION_CODE = 375;
   var REMOTE_BASE = 'https://gitee.com/dingyiyun/Star-Pick/raw/master';
   var REPO_PAGE = 'https://gitee.com/dingyiyun/Star-Pick';
   var API_BASE = 'https://api.videoparse.cn';
@@ -20804,9 +20804,9 @@
     dom.noticeTrack.appendChild(first);
     dom.noticeTrack.appendChild(buildGroup(true));
     dom.homeNotice.hidden = false;
-    var width = 0;
-    try { width = first.getBoundingClientRect().width; } catch (error) { width = 0; }
-    var seconds = width > 0 ? Math.max(10, Math.round(width / 48)) : 18;
+    var height = 0;
+    try { height = first.getBoundingClientRect().height; } catch (error) { height = 0; }
+    var seconds = height > 0 ? Math.max(5, Math.round(height / 14)) : Math.max(5, homeNotices.length * 3);
     dom.noticeTrack.style.animationDuration = seconds + 's';
   }
 
