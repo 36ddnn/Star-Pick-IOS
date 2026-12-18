@@ -2,7 +2,7 @@
   'use strict';
 
   const APP_VERSION = "1.4.4";
-  var APP_VERSION_CODE = 376;
+  var APP_VERSION_CODE = 377;
   var REMOTE_BASE = 'https://gitee.com/dingyiyun/Star-Pick/raw/master';
   var REPO_PAGE = 'https://gitee.com/dingyiyun/Star-Pick';
   var API_BASE = 'https://api.videoparse.cn';
@@ -60,7 +60,7 @@
     {
       version: '1.4.4',
       notes: [
-        '首页用户资料下方新增滚动公告栏，点击公告可在内置浏览器中打开链接。'
+        '首页用户资料下方新增滚动公告栏，点击公告可在内置浏览器中打开链接；内置浏览器支持选择图片和文件上传。'
       ]
     },
     {

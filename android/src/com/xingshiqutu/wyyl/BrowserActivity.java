@@ -2,6 +2,8 @@ package com.xingshiqutu.wyyl;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.ActivityNotFoundException;
+import android.content.ClipData;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Color;
@@ -13,6 +15,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.webkit.DownloadListener;
+import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
@@ -74,6 +77,8 @@ public class BrowserActivity extends Activity {
     private android.app.Dialog groupDialog;
     private String currentPageUrl;
     private FrameLayout loadingOverlay;
+    private static final int REQUEST_FILE_CHOOSER = 4201;
+    private ValueCallback<Uri[]> filePathCallback;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -244,6 +249,25 @@ public class BrowserActivity extends Activity {
             @Override public void onProgressChanged(WebView view, int newProgress) {
                 progress.setProgress(newProgress);
                 progress.setVisibility(newProgress >= 100 ? View.GONE : View.VISIBLE);
+            }
+
+            @Override public boolean onShowFileChooser(WebView view,
+                    ValueCallback<Uri[]> callback, FileChooserParams params) {
+                if (filePathCallback != null) {
+                    filePathCallback.onReceiveValue(null);
+                    filePathCallback = null;
+                }
+                filePathCallback = callback;
+                Intent intent = buildFileChooserIntent(params);
+                try {
+                    startActivityForResult(Intent.createChooser(intent, "选择文件"), REQUEST_FILE_CHOOSER);
+                    return true;
+                } catch (ActivityNotFoundException e) {
+                    filePathCallback = null;
+                    if (callback != null) callback.onReceiveValue(null);
+                    Toast.makeText(BrowserActivity.this, "没有可用的文件选择器", Toast.LENGTH_SHORT).show();
+                    return false;
+                }
             }
         });
         holder.addView(webView, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -603,6 +627,55 @@ public class BrowserActivity extends Activity {
         }
     }
 
+    private Intent buildFileChooserIntent(WebChromeClient.FileChooserParams params) {
+        Intent intent = null;
+        if (params != null) {
+            try {
+                intent = params.createIntent();
+            } catch (Exception ignored) {
+                intent = null;
+            }
+        }
+        if (intent == null) {
+            intent = new Intent(Intent.ACTION_GET_CONTENT);
+        }
+        if (intent.getAction() == null) {
+            intent.setAction(Intent.ACTION_GET_CONTENT);
+        }
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        String type = intent.getType();
+        if (type == null || type.trim().isEmpty()) {
+            intent.setType("*/*");
+        }
+        boolean multiple = params != null
+            && params.getMode() == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE;
+        if (multiple) intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+        return intent;
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (requestCode == REQUEST_FILE_CHOOSER) {
+            Uri[] results = null;
+            if (resultCode == RESULT_OK && data != null) {
+                ClipData clipData = data.getClipData();
+                if (clipData != null && clipData.getItemCount() > 0) {
+                    results = new Uri[clipData.getItemCount()];
+                    for (int i = 0; i < clipData.getItemCount(); i++) {
+                        results[i] = clipData.getItemAt(i).getUri();
+                    }
+                } else if (data.getData() != null) {
+                    results = new Uri[]{ data.getData() };
+                }
+            }
+            ValueCallback<Uri[]> callback = filePathCallback;
+            filePathCallback = null;
+            if (callback != null) callback.onReceiveValue(results);
+            return;
+        }
+        super.onActivityResult(requestCode, resultCode, data);
+    }
+
     private int dp(int value) {
         return Math.round(value * getResources().getDisplayMetrics().density);
     }
@@ -622,6 +695,10 @@ public class BrowserActivity extends Activity {
         if (groupDialog != null) {
             groupDialog.dismiss();
             groupDialog = null;
+        }
+        if (filePathCallback != null) {
+            filePathCallback.onReceiveValue(null);
+            filePathCallback = null;
         }
         if (webView != null) {
             webView.loadUrl("about:blank");
