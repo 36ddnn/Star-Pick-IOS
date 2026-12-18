@@ -2,7 +2,7 @@
   'use strict';
 
   const APP_VERSION = "1.4.4";
-  var APP_VERSION_CODE = 384;
+  var APP_VERSION_CODE = 385;
   var REMOTE_BASE = 'https://gitee.com/dingyiyun/Star-Pick/raw/master';
   var REPO_PAGE = 'https://gitee.com/dingyiyun/Star-Pick';
   var API_BASE = 'https://api.videoparse.cn';
@@ -62,7 +62,7 @@
     {
       version: '1.4.4',
       notes: [
-        '首页用户资料下方新增滚动公告栏，点击公告可在内置浏览器中打开链接；内置浏览器支持选择图片和文件上传；激活权益页新增浏览广告获取解析机会，阅览20秒后可获得3次解析机会，最多叠加5次且不过期；未授权提示中显示观看广告剩余解析次数；浏览广告暂停计时时全屏提示需正常浏览广告；暂停提示后轻微滑动即可关闭提示，1秒后继续计时；内置浏览器左上角返回按钮改为网页内后退一页，右上角关闭按钮直接关闭。'
+        '新增观看广告获取解析次数功能（不影响进群授权）。'
       ]
     },
     {
