@@ -363,7 +363,7 @@ public class BrowserActivity extends Activity {
                     if (Math.hypot(dx, dy) > dp(24)) adOverlayMoved = true;
                 } else if (action == MotionEvent.ACTION_UP) {
                     long duration = SystemClock.uptimeMillis() - adOverlayTouchStartAt;
-                    if (adOverlayMoved && duration >= 500L) recordAdInteraction();
+                    if (adOverlayMoved && duration >= 1000L) recordAdInteraction();
                 }
                 return true;
             }
@@ -383,7 +383,7 @@ public class BrowserActivity extends Activity {
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         TextView hint = new TextView(this);
-        hint.setText("滑动屏幕至少 500 毫秒后继续计时");
+        hint.setText("滑动屏幕后继续");
         hint.setTextSize(14);
         hint.setTextColor(Color.rgb(225, 230, 238));
         hint.setGravity(Gravity.CENTER);
