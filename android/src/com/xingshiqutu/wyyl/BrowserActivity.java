@@ -7,11 +7,16 @@ import android.content.ClipData;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.net.http.SslError;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.webkit.DownloadListener;
@@ -50,6 +55,11 @@ public class BrowserActivity extends Activity {
     private static final String PREFS_NAME = "browser_guard";
     private static final String PREF_BLOCK_DOWNLOADS = "block_downloads";
     private static final String PREF_BLOCKED_PAGE = "blocked_download_page";
+    private static final String PREF_AD_REWARD_PENDING = "ad_reward_pending";
+    private static final long AD_TOTAL_MS = 28000L;
+    private static final long AD_REWARD_MS = 20000L;
+    private static final long AD_IDLE_MS = 5000L;
+    private static final long AD_TICK_MS = 200L;
     // 企业微信域名：App 内无法真正跳转微信/企业微信，命中后停在当前页并弹出官方群聊二维码
     private static final String WECHAT_WORK_HOST = "work.weixin.qq.com";
     private static final String FEISHU_HIDE_HEADER_JS =
@@ -80,6 +90,38 @@ public class BrowserActivity extends Activity {
     private static final int REQUEST_FILE_CHOOSER = 4201;
     private ValueCallback<Uri[]> filePathCallback;
 
+    private boolean adRewardMode;
+    private boolean adTimerStarted;
+    private boolean adRewardGranted;
+    private boolean adPaused;
+    private long adRemainingMs = AD_TOTAL_MS;
+    private long adLastTickAt;
+    private long adLastInteractionAt;
+    private TextView adTimerView;
+    private Handler adHandler;
+    private final Runnable adTick = new Runnable() {
+        @Override public void run() {
+            if (!adRewardMode || !adTimerStarted || adPaused) {
+                adLastTickAt = SystemClock.uptimeMillis();
+                scheduleAdTick();
+                return;
+            }
+            long nowMs = SystemClock.uptimeMillis();
+            long delta = nowMs - adLastTickAt;
+            adLastTickAt = nowMs;
+            if (delta < 0) delta = 0;
+            if (adLastInteractionAt > 0 && nowMs - adLastInteractionAt <= AD_IDLE_MS) {
+                adRemainingMs = Math.max(0L, adRemainingMs - delta);
+            }
+            long elapsed = AD_TOTAL_MS - adRemainingMs;
+            if (!adRewardGranted && elapsed >= AD_REWARD_MS) {
+                grantAdReward();
+            }
+            updateAdTimerText();
+            if (adRemainingMs > 0L) scheduleAdTick();
+        }
+    };
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -100,6 +142,7 @@ public class BrowserActivity extends Activity {
             finish();
             return;
         }
+        adRewardMode = getIntent().getBooleanExtra("ad_reward", false);
         prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
         currentPageUrl = url;
         if (isWechatWorkUrl(url)) {
@@ -137,6 +180,7 @@ public class BrowserActivity extends Activity {
         back.setTextColor(Color.rgb(2, 33, 97));
         back.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
+                if (adRewardMode) { finish(); return; }
                 if (webView != null && webView.canGoBack()) webView.goBack();
                 else finish();
             }
@@ -213,6 +257,7 @@ public class BrowserActivity extends Activity {
                 scheduleFeishuHeaderGuard(1200);
                 scheduleFeishuHeaderGuard(3500);
                 revealLoadedPage(currentPageUrl, isFeishuHost(currentPageUrl) ? 380 : 120);
+                if (adRewardMode && !adTimerStarted) startAdTimer();
             }
 
             @Override public void onPageCommitVisible(WebView view, String pageUrl) {
@@ -272,12 +317,89 @@ public class BrowserActivity extends Activity {
         });
         holder.addView(webView, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         loadingOverlay.bringToFront();
+        if (adRewardMode) {
+            attachAdTimerView(holder);
+            webView.setOnTouchListener(new View.OnTouchListener() {
+                @Override public boolean onTouch(View v, MotionEvent event) {
+                    recordAdInteraction();
+                    return false;
+                }
+            });
+        }
         root.addView(holder, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
         setContentView(root);
         webView.loadUrl(url);
         scheduleFeishuHeaderGuard(1200);
         scheduleFeishuHeaderGuard(3500);
+    }
+
+    private void attachAdTimerView(FrameLayout holder) {
+        adTimerView = new TextView(this);
+        adTimerView.setText(adTimerText());
+        adTimerView.setTextSize(13);
+        adTimerView.setTextColor(Color.WHITE);
+        adTimerView.setGravity(Gravity.CENTER);
+        adTimerView.setPadding(dp(12), dp(6), dp(12), dp(6));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(Color.argb(190, 20, 28, 38));
+        bg.setCornerRadius(dp(16));
+        adTimerView.setBackground(bg);
+        adTimerView.setOnTouchListener(new View.OnTouchListener() {
+            @Override public boolean onTouch(View v, MotionEvent event) {
+                recordAdInteraction();
+                return true;
+            }
+        });
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+        lp.topMargin = dp(12);
+        holder.addView(adTimerView, lp);
+    }
+
+    private String adTimerText() {
+        if (adRewardGranted) return "已获得 3 次解析机会";
+        long seconds = (adRemainingMs + 999L) / 1000L;
+        return "剩余 " + seconds + " 秒";
+    }
+
+    private void updateAdTimerText() {
+        if (adTimerView != null) adTimerView.setText(adTimerText());
+    }
+
+    private void startAdTimer() {
+        adTimerStarted = true;
+        adPaused = false;
+        if (adHandler == null) adHandler = new Handler(Looper.getMainLooper());
+        long nowMs = SystemClock.uptimeMillis();
+        adLastTickAt = nowMs;
+        adLastInteractionAt = nowMs;
+        updateAdTimerText();
+        scheduleAdTick();
+    }
+
+    private void scheduleAdTick() {
+        if (adHandler == null) return;
+        adHandler.removeCallbacks(adTick);
+        adHandler.postDelayed(adTick, AD_TICK_MS);
+    }
+
+    private void recordAdInteraction() {
+        if (!adRewardMode || adRewardGranted) return;
+        adLastInteractionAt = SystemClock.uptimeMillis();
+    }
+
+    private void grantAdReward() {
+        if (adRewardGranted) return;
+        adRewardGranted = true;
+        SharedPreferences sp = prefs != null ? prefs : getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+        int pending = sp.getInt(PREF_AD_REWARD_PENDING, 0);
+        sp.edit().putInt(PREF_AD_REWARD_PENDING, pending + 1).apply();
+        Intent result = new Intent();
+        result.putExtra("ad_reward_granted", true);
+        setResult(RESULT_OK, result);
+        updateAdTimerText();
     }
 
     private FrameLayout buildLoadingOverlay() {
@@ -494,6 +616,17 @@ public class BrowserActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (adRewardMode) {
+            adPaused = false;
+            adLastTickAt = SystemClock.uptimeMillis();
+            if (adTimerStarted) adLastInteractionAt = adLastTickAt;
+        }
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        if (adRewardMode) adPaused = true;
     }
 
     private boolean handleNavigatingUrl(String url) {
@@ -682,6 +815,10 @@ public class BrowserActivity extends Activity {
 
     @Override
     public void onBackPressed() {
+        if (adRewardMode) {
+            finish();
+            return;
+        }
         if (webView != null && webView.canGoBack()) webView.goBack();
         else super.onBackPressed();
     }
@@ -699,6 +836,10 @@ public class BrowserActivity extends Activity {
         if (filePathCallback != null) {
             filePathCallback.onReceiveValue(null);
             filePathCallback = null;
+        }
+        if (adHandler != null) {
+            adHandler.removeCallbacks(adTick);
+            adHandler = null;
         }
         if (webView != null) {
             webView.loadUrl("about:blank");

@@ -2,7 +2,7 @@
   'use strict';
 
   const APP_VERSION = "1.4.4";
-  var APP_VERSION_CODE = 377;
+  var APP_VERSION_CODE = 378;
   var REMOTE_BASE = 'https://gitee.com/dingyiyun/Star-Pick/raw/master';
   var REPO_PAGE = 'https://gitee.com/dingyiyun/Star-Pick';
   var API_BASE = 'https://api.videoparse.cn';
@@ -54,13 +54,15 @@
   var WEEK = 7 * DAY;
   // 未授权用户每个周期（7 天）可免费解析的次数
   var FREE_WEEK_LIMIT = 3;
+  var AD_REWARD_MAX_STACKS = 5;
+  var AD_CHANCES_PER_STACK = 3;
   var MAX_SAVES = 60;
   var MAX_RECORDS = 80;
   var CHANGELOG = [
     {
       version: '1.4.4',
       notes: [
-        '首页用户资料下方新增滚动公告栏，点击公告可在内置浏览器中打开链接；内置浏览器支持选择图片和文件上传。'
+        '首页用户资料下方新增滚动公告栏，点击公告可在内置浏览器中打开链接；内置浏览器支持选择图片和文件上传；激活权益页新增浏览广告获取解析机会，阅览20秒后可获得3次解析机会，最多叠加5次且不过期。'
       ]
     },
     {
@@ -413,6 +415,7 @@
       installId: uid(),
       createdAt: Date.now(),
       auth: { mode: 'time', remaining: 0, expiresAt: 0, activatedAt: 0, lastShownAt: 0, lastVerifiedAt: 0, verifyCount: 0, networkTime: 0 },
+      adReward: { stacks: 0, chances: 0 },
       checksum: { code: '', first: 0, second: 0, createdAt: 0, expiresAt: 0 },
       logs: {
         parseClicks: 0, success: 0, fail: 0, pasteClicks: 0, clearClicks: 0,
@@ -529,6 +532,12 @@
       base.auth.lastVerifiedAt = Number(input.auth.lastVerifiedAt) || 0;
       base.auth.verifyCount = clamp(Number(input.auth.verifyCount) || 0, 0, 9);
       base.auth.networkTime = Number(input.auth.networkTime) || 0;
+    }
+    if (isObject(input.adReward)) {
+      var adStacks = clamp(Math.floor(Number(input.adReward.stacks) || 0), 0, AD_REWARD_MAX_STACKS);
+      var adChances = Math.floor(Number(input.adReward.chances) || 0);
+      base.adReward.stacks = adStacks;
+      base.adReward.chances = clamp(adChances, 0, adStacks * AD_CHANCES_PER_STACK);
     }
     if (isObject(input.checksum)) {
       base.checksum.code = String(input.checksum.code || '');
@@ -1074,8 +1083,39 @@
     return !authActive() && freeRemainingCount() > 0;
   }
 
+  function adRewardChances() {
+    if (!state.data || !state.data.adReward) return 0;
+    return Math.max(0, Math.floor(Number(state.data.adReward.chances) || 0));
+  }
+
+  function adRewardStacks() {
+    if (!state.data || !state.data.adReward) return 0;
+    return clamp(Math.floor(Number(state.data.adReward.stacks) || 0), 0, AD_REWARD_MAX_STACKS);
+  }
+
+  function addAdRewardStacks(count) {
+    if (!state.data) return 0;
+    if (!isObject(state.data.adReward)) state.data.adReward = { stacks: 0, chances: 0 };
+    var stacks = Math.min(AD_REWARD_MAX_STACKS, adRewardStacks() + Math.max(0, Math.floor(Number(count) || 0)));
+    var added = stacks - adRewardStacks();
+    if (added > 0) {
+      state.data.adReward.stacks = stacks;
+      state.data.adReward.chances = Math.min(stacks * AD_CHANCES_PER_STACK, adRewardChances() + added * AD_CHANCES_PER_STACK);
+    }
+    return added * AD_CHANCES_PER_STACK;
+  }
+
+  function consumeAdRewardChance() {
+    if (!state.data || !isObject(state.data.adReward)) return false;
+    var left = adRewardChances();
+    if (left <= 0) return false;
+    state.data.adReward.chances = left - 1;
+    persist();
+    return true;
+  }
+
   function needsActivation() {
-    return !authActive() && !freeAvailable();
+    return !authActive() && !freeAvailable() && adRewardChances() <= 0;
   }
 
   function mediaUrl(value) {
@@ -1485,6 +1525,23 @@
       renderProfile();
     }
     renderInfo();
+  };
+
+  window.__nativeAdReward = function () {
+    try {
+      if (!Native || typeof Native.consumeAdRewards !== 'function') return 0;
+      var pending = Math.max(0, Math.floor(Number(Native.consumeAdRewards()) || 0));
+      if (pending <= 0) return 0;
+      var added = addAdRewardStacks(pending);
+      if (added > 0) {
+        persist();
+        renderInfo();
+        toast('已获得 ' + added + ' 次解析机会');
+      }
+      return added;
+    } catch (error) {
+      return 0;
+    }
   };
 
   function refreshStoredData() {
@@ -17571,6 +17628,7 @@
       renderMaterialList();
       setMaterialSearchStatus('已找到 ' + result.items.length + ' 项素材，点击卡片查看');
       if (access.free) markFreeUsed();
+      if (access.ad) consumeAdRewardChance();
       hideParsingOverlay();
       openContentSheet();
     } catch (error) {
@@ -20346,6 +20404,31 @@
     }
   }
 
+  async function startAdReward() {
+    if (adRewardStacks() >= AD_REWARD_MAX_STACKS) {
+      toast('广告奖励已达 ' + AD_REWARD_MAX_STACKS + ' 次叠加上限');
+      return;
+    }
+    if (homeNoticeLoading) {
+      try { await homeNoticeLoading; } catch (error) { }
+    }
+    if (!homeNotices.length) {
+      try { await loadHomeNotices(); } catch (error) { }
+    }
+    var links = homeNotices.filter(function (item) {
+      return /^https?:\/\//i.test(String(item && item.link || '').trim());
+    });
+    if (!links.length) {
+      toast('暂时没有可浏览的公告');
+      return;
+    }
+    var link = String(links[Math.floor(Math.random() * links.length)].link).trim();
+    try {
+      if (Native && typeof Native.openAdBrowser === 'function' && Native.openAdBrowser(link)) return;
+    } catch (error) { }
+    toast('当前环境不支持浏览广告');
+  }
+
   async function openAuthDialog(startStep) {
     if (state.authModal) return state.authModal;
     var synced = await syncTime(!state.clock.synced);
@@ -20367,6 +20450,8 @@
       '<div class="auth-step-body" data-step="1">' +
       '<p class="auth-guide">关注微信公众号「无忧易连」发送「取图」或' +
       '<button class="inline-link" type="button" id="authFollow">点击此处进入官方群聊</button></p>' +
+      '<p class="auth-guide">也可以阅览1次广告获取3次解析机会（可叠加5次，次数永不过期）' +
+      '<button class="inline-link" type="button" id="authAdReward">立即获取</button></p>' +
       '<p class="auth-guide">关注后可免费获取资格码，软件永久免费、无广告。</p>' +
       '<div class="auth-actions"><button class="button primary" type="button" id="authNext1">下一步</button></div>' +
       '</div>' +
@@ -20511,6 +20596,7 @@
     }
 
     $('#authFollow', body).addEventListener('click', openGroupChatDialog);
+    $('#authAdReward', body).addEventListener('click', startAdReward);
     $('#authNext1', body).addEventListener('click', function () { showStep(2); });
     $('#authPrev2', body).addEventListener('click', function () { showStep(1); });
     $('#authNext2', body).addEventListener('click', function () { showStep(3); });
@@ -21412,10 +21498,11 @@
   // ---------------- parse ----------------
 
   async function ensureAccess() {
-    if (authActive()) return { ok: true, free: false };
-    if (freeAvailable()) return { ok: true, free: true };
+    if (authActive()) return { ok: true, free: false, ad: false };
+    if (freeAvailable()) return { ok: true, free: true, ad: false };
+    if (adRewardChances() > 0) return { ok: true, free: false, ad: true };
     await openAuthDialog(1);
-    return { ok: false, free: false };
+    return { ok: false, free: false, ad: false };
   }
 
   var SUBTITLE_API = AppSecrets.subtitleApi || '';
@@ -21782,6 +21869,7 @@
       hideResultSkeleton();
       renderResult(result);
       if (access.free) markFreeUsed();
+      if (access.ad) consumeAdRewardChance();
       if (state.data.settings.floatingAutosave && state.data.settings.overlay) {
         saveItem(result.items[0], null, true).catch(function () { });
       }

@@ -410,6 +410,7 @@ public class MainActivity extends Activity {
       @Override public void run() {
         if (webView != null) {
           webView.evaluateJavascript("window.__nativeResume&&window.__nativeResume(" + JSONObject.quote(state) + ")", null);
+          webView.evaluateJavascript("window.__nativeAdReward&&window.__nativeAdReward()", null);
         }
       }
     }, 180);
@@ -462,6 +463,13 @@ public class MainActivity extends Activity {
         webView.post(new Runnable() {
           @Override public void run() {
             webView.evaluateJavascript("window.__openWechatDialog&&window.__openWechatDialog()", null);
+          }
+        });
+      }
+      if (webView != null) {
+        webView.post(new Runnable() {
+          @Override public void run() {
+            webView.evaluateJavascript("window.__nativeAdReward&&window.__nativeAdReward()", null);
           }
         });
       }
@@ -6183,6 +6191,29 @@ public class MainActivity extends Activity {
       } catch (Exception e) {
         return false;
       }
+    }
+
+    @JavascriptInterface
+    public boolean openAdBrowser(String url) {
+      if (url == null) return false;
+      if (!(url.startsWith("https://") || url.startsWith("http://"))) return false;
+      try {
+        Intent intent = new Intent(MainActivity.this, BrowserActivity.class);
+        intent.putExtra("url", url);
+        intent.putExtra("ad_reward", true);
+        startActivityForResult(intent, REQ_BROWSER);
+        return true;
+      } catch (Exception e) {
+        return false;
+      }
+    }
+
+    @JavascriptInterface
+    public int consumeAdRewards() {
+      SharedPreferences prefs = getSharedPreferences("browser_guard", MODE_PRIVATE);
+      int pending = prefs.getInt("ad_reward_pending", 0);
+      if (pending > 0) prefs.edit().putInt("ad_reward_pending", 0).apply();
+      return pending;
     }
 
     @JavascriptInterface
