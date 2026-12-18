@@ -191,9 +191,8 @@ public class BrowserActivity extends Activity {
         back.setTextColor(Color.rgb(2, 33, 97));
         back.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
-                if (adRewardMode) { finish(); return; }
                 if (webView != null && webView.canGoBack()) webView.goBack();
-                else finish();
+                else if (!adRewardMode) finish();
             }
         });
         bar.addView(back, new LinearLayout.LayoutParams(dp(44), dp(48)));
@@ -908,12 +907,12 @@ public class BrowserActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (adRewardMode) {
-            finish();
+        if (webView != null && webView.canGoBack()) {
+            webView.goBack();
             return;
         }
-        if (webView != null && webView.canGoBack()) webView.goBack();
-        else super.onBackPressed();
+        if (adRewardMode) return;
+        super.onBackPressed();
     }
 
     @Override
