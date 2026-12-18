@@ -98,6 +98,8 @@ public class BrowserActivity extends Activity {
     private long adLastTickAt;
     private long adLastInteractionAt;
     private TextView adTimerView;
+    private FrameLayout adIdleOverlay;
+    private boolean adIdleShown;
     private Handler adHandler;
     private final Runnable adTick = new Runnable() {
         @Override public void run() {
@@ -110,8 +112,11 @@ public class BrowserActivity extends Activity {
             long delta = nowMs - adLastTickAt;
             adLastTickAt = nowMs;
             if (delta < 0) delta = 0;
-            if (adLastInteractionAt > 0 && nowMs - adLastInteractionAt <= AD_IDLE_MS) {
+            boolean idle = adLastInteractionAt > 0 && nowMs - adLastInteractionAt > AD_IDLE_MS;
+            if (!idle) {
                 adRemainingMs = Math.max(0L, adRemainingMs - delta);
+            } else if (!adRewardGranted) {
+                showAdIdlePrompt(true);
             }
             long elapsed = AD_TOTAL_MS - adRemainingMs;
             if (!adRewardGranted && elapsed >= AD_REWARD_MS) {
@@ -318,6 +323,7 @@ public class BrowserActivity extends Activity {
         holder.addView(webView, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         loadingOverlay.bringToFront();
         if (adRewardMode) {
+            attachAdIdleOverlay(holder);
             attachAdTimerView(holder);
             webView.setOnTouchListener(new View.OnTouchListener() {
                 @Override public boolean onTouch(View v, MotionEvent event) {
@@ -332,6 +338,68 @@ public class BrowserActivity extends Activity {
         webView.loadUrl(url);
         scheduleFeishuHeaderGuard(1200);
         scheduleFeishuHeaderGuard(3500);
+    }
+
+    private void attachAdIdleOverlay(FrameLayout holder) {
+        FrameLayout overlay = new FrameLayout(this);
+        overlay.setBackgroundColor(Color.argb(150, 15, 22, 30));
+        overlay.setVisibility(View.GONE);
+        overlay.setClickable(true);
+        overlay.setOnTouchListener(new View.OnTouchListener() {
+            @Override public boolean onTouch(View v, MotionEvent event) {
+                if (event.getAction() == MotionEvent.ACTION_DOWN) recordAdInteraction();
+                return true;
+            }
+        });
+
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setGravity(Gravity.CENTER_HORIZONTAL);
+        box.setPadding(dp(32), 0, dp(32), 0);
+
+        TextView message = new TextView(this);
+        message.setText("需要正常浏览广告才可以增加次数");
+        message.setTextSize(18);
+        message.setTextColor(Color.WHITE);
+        message.setGravity(Gravity.CENTER);
+        box.addView(message, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        TextView resume = new TextView(this);
+        resume.setText("继续浏览");
+        resume.setTextSize(14);
+        resume.setTextColor(Color.rgb(20, 28, 38));
+        resume.setGravity(Gravity.CENTER);
+        resume.setPadding(dp(16), dp(8), dp(16), dp(8));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(Color.WHITE);
+        bg.setCornerRadius(dp(16));
+        resume.setBackground(bg);
+        resume.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { recordAdInteraction(); }
+        });
+        LinearLayout.LayoutParams resumeParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        resumeParams.topMargin = dp(16);
+        box.addView(resume, resumeParams);
+
+        FrameLayout.LayoutParams boxParams = new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        boxParams.gravity = Gravity.CENTER;
+        overlay.addView(box, boxParams);
+
+        holder.addView(overlay, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        overlay.setVisibility(View.GONE);
+        adIdleOverlay = overlay;
+    }
+
+    private void showAdIdlePrompt(boolean show) {
+        if (adIdleShown == show) return;
+        adIdleShown = show;
+        if (adIdleOverlay != null) {
+            adIdleOverlay.setVisibility(show ? View.VISIBLE : View.GONE);
+        }
     }
 
     private void attachAdTimerView(FrameLayout holder) {
@@ -371,6 +439,7 @@ public class BrowserActivity extends Activity {
     private void startAdTimer() {
         adTimerStarted = true;
         adPaused = false;
+        showAdIdlePrompt(false);
         if (adHandler == null) adHandler = new Handler(Looper.getMainLooper());
         long nowMs = SystemClock.uptimeMillis();
         adLastTickAt = nowMs;
@@ -388,11 +457,13 @@ public class BrowserActivity extends Activity {
     private void recordAdInteraction() {
         if (!adRewardMode || adRewardGranted) return;
         adLastInteractionAt = SystemClock.uptimeMillis();
+        showAdIdlePrompt(false);
     }
 
     private void grantAdReward() {
         if (adRewardGranted) return;
         adRewardGranted = true;
+        showAdIdlePrompt(false);
         SharedPreferences sp = prefs != null ? prefs : getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
         int pending = sp.getInt(PREF_AD_REWARD_PENDING, 0);
         sp.edit().putInt(PREF_AD_REWARD_PENDING, pending + 1).apply();
@@ -620,6 +691,7 @@ public class BrowserActivity extends Activity {
             adPaused = false;
             adLastTickAt = SystemClock.uptimeMillis();
             if (adTimerStarted) adLastInteractionAt = adLastTickAt;
+            showAdIdlePrompt(false);
         }
     }
 
