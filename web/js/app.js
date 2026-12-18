@@ -2,7 +2,7 @@
   'use strict';
 
   const APP_VERSION = "1.4.4";
-  var APP_VERSION_CODE = 375;
+  var APP_VERSION_CODE = 376;
   var REMOTE_BASE = 'https://gitee.com/dingyiyun/Star-Pick/raw/master';
   var REPO_PAGE = 'https://gitee.com/dingyiyun/Star-Pick';
   var API_BASE = 'https://api.videoparse.cn';
@@ -20695,10 +20695,15 @@
     return json;
   }
 
-  // ---------------- 首页滚动公告栏 ----------------
+  // ---------------- 首页轮播公告栏（每条固定 3 秒后快速切换） ----------------
   var homeNotices = [];
   var homeNoticeLoading = null;
-  var homeNoticeHoldTimer = 0;
+  var homeNoticeCycleTimer = 0;
+  var homeNoticeSnapTimer = 0;
+  var homeNoticeIndex = 0;
+  var homeNoticePaused = false;
+  var HOME_NOTICE_INTERVAL = 3000;
+  var HOME_NOTICE_SLIDE_MS = 260;
 
   function parseAdminNotices(text) {
     var source = String(text || '').trim();
@@ -20768,46 +20773,89 @@
     window.open(target, '_blank', 'noopener');
   }
 
+  function noticeItemButton(item, index) {
+    var button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'notice-item';
+    button.setAttribute('data-notice-index', String(index));
+    if (item.ad) {
+      var badge = document.createElement('span');
+      badge.className = 'notice-ad';
+      badge.textContent = '[AD]';
+      button.appendChild(badge);
+    }
+    var label = document.createElement('span');
+    label.className = 'notice-title';
+    label.textContent = item.title;
+    button.appendChild(label);
+    return button;
+  }
+
+  function noticeStepHeight() {
+    var first = dom.noticeTrack && dom.noticeTrack.children[0];
+    var height = 0;
+    try { height = first ? first.getBoundingClientRect().height : 0; } catch (error) { height = 0; }
+    return height > 0 ? height : 36;
+  }
+
+  function scheduleHomeNoticeCycle() {
+    clearTimeout(homeNoticeCycleTimer);
+    homeNoticeCycleTimer = 0;
+    if (homeNoticePaused || homeNotices.length <= 1) return;
+    homeNoticeCycleTimer = setTimeout(advanceHomeNotice, HOME_NOTICE_INTERVAL);
+  }
+
+  function advanceHomeNotice() {
+    if (!dom.noticeTrack || homeNotices.length <= 1) return;
+    var count = homeNotices.length;
+    var height = noticeStepHeight();
+    homeNoticeIndex += 1;
+    dom.noticeTrack.classList.remove('is-instant');
+    dom.noticeTrack.style.transform = 'translateY(' + (-homeNoticeIndex * height) + 'px)';
+    if (homeNoticeIndex >= count) {
+      // 已滑到末尾补的首条副本，切换结束后无动画跳回第一条再继续计时
+      homeNoticeSnapTimer = setTimeout(function () {
+        if (!dom.noticeTrack) return;
+        dom.noticeTrack.classList.add('is-instant');
+        dom.noticeTrack.style.transform = 'translateY(0)';
+        homeNoticeIndex = 0;
+        void dom.noticeTrack.offsetWidth;
+        dom.noticeTrack.classList.remove('is-instant');
+        scheduleHomeNoticeCycle();
+      }, HOME_NOTICE_SLIDE_MS);
+    } else {
+      scheduleHomeNoticeCycle();
+    }
+  }
+
   function renderHomeNotices() {
     if (!dom.homeNotice || !dom.noticeTrack) return;
+    clearTimeout(homeNoticeCycleTimer);
+    clearTimeout(homeNoticeSnapTimer);
+    homeNoticeCycleTimer = 0;
+    homeNoticeSnapTimer = 0;
+    homeNoticePaused = false;
+    homeNoticeIndex = 0;
     dom.noticeTrack.innerHTML = '';
-    dom.homeNotice.classList.remove('is-paused');
+    dom.noticeTrack.classList.add('is-instant');
+    dom.noticeTrack.style.transform = 'translateY(0)';
     if (!homeNotices.length) {
       dom.homeNotice.hidden = true;
       return;
     }
-    function buildGroup(hidden) {
-      var group = document.createElement('div');
-      group.className = 'notice-group';
-      if (hidden) group.setAttribute('aria-hidden', 'true');
-      homeNotices.forEach(function (item, index) {
-        var button = document.createElement('button');
-        button.type = 'button';
-        button.className = 'notice-item';
-        button.setAttribute('data-notice-index', String(index));
-        if (hidden) button.tabIndex = -1;
-        if (item.ad) {
-          var badge = document.createElement('span');
-          badge.className = 'notice-ad';
-          badge.textContent = '[AD]';
-          button.appendChild(badge);
-        }
-        var label = document.createElement('span');
-        label.className = 'notice-title';
-        label.textContent = item.title;
-        button.appendChild(label);
-        group.appendChild(button);
-      });
-      return group;
+    homeNotices.forEach(function (item, index) {
+      dom.noticeTrack.appendChild(noticeItemButton(item, index));
+    });
+    if (homeNotices.length > 1) {
+      var clone = noticeItemButton(homeNotices[0], 0);
+      clone.setAttribute('aria-hidden', 'true');
+      clone.tabIndex = -1;
+      dom.noticeTrack.appendChild(clone);
     }
-    var first = buildGroup(false);
-    dom.noticeTrack.appendChild(first);
-    dom.noticeTrack.appendChild(buildGroup(true));
     dom.homeNotice.hidden = false;
-    var height = 0;
-    try { height = first.getBoundingClientRect().height; } catch (error) { height = 0; }
-    var seconds = height > 0 ? Math.max(5, Math.round(height / 14)) : Math.max(5, homeNotices.length * 3);
-    dom.noticeTrack.style.animationDuration = seconds + 's';
+    void dom.noticeTrack.offsetWidth;
+    dom.noticeTrack.classList.remove('is-instant');
+    scheduleHomeNoticeCycle();
   }
 
   function loadHomeNotices() {
@@ -20832,14 +20880,14 @@
   function bindHomeNotice() {
     if (!dom.homeNotice) return;
     dom.homeNotice.addEventListener('pointerdown', function () {
-      clearTimeout(homeNoticeHoldTimer);
-      dom.homeNotice.classList.add('is-paused');
+      homeNoticePaused = true;
+      clearTimeout(homeNoticeCycleTimer);
+      homeNoticeCycleTimer = 0;
     });
     function releaseNotice() {
-      clearTimeout(homeNoticeHoldTimer);
-      homeNoticeHoldTimer = setTimeout(function () {
-        if (dom.homeNotice) dom.homeNotice.classList.remove('is-paused');
-      }, 800);
+      if (!homeNoticePaused) return;
+      homeNoticePaused = false;
+      if (homeNoticeIndex < homeNotices.length) scheduleHomeNoticeCycle();
     }
     dom.homeNotice.addEventListener('pointerup', releaseNotice);
     dom.homeNotice.addEventListener('pointercancel', releaseNotice);

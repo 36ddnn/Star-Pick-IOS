@@ -9807,7 +9807,7 @@ html[data-theme="dark"] .mm-card { background: rgba(44, 44, 46, 0.94); }
 .music-credits-block.is-meta p { display: flex; justify-content: space-between; gap: 16px; font-size: 14px; }
 .music-credits-block.is-meta span { color: var(--text-3); }
 
-/* 首页公告栏：用户资料下方横向滚动，点击条目在内置浏览器打开链接 */
+/* 首页公告栏：用户资料下方轮播，每条固定显示 3 秒后快速上下切换到下一条，点击条目在内置浏览器打开链接 */
 .home-notice {
   display: flex;
   align-items: center;
@@ -9839,16 +9839,10 @@ html[data-theme="dark"] .mm-card { background: rgba(44, 44, 46, 0.94); }
   align-items: flex-start;
   width: 100%;
   height: max-content;
-  animation: notice-marquee 18s linear infinite;
+  transition: transform 0.22s ease;
   will-change: transform;
 }
-.home-notice.is-paused .notice-track { animation-play-state: paused; }
-.notice-group {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  flex: none;
-}
+.notice-track.is-instant { transition: none; }
 .notice-item {
   display: flex;
   align-items: center;
@@ -9871,10 +9865,6 @@ html[data-theme="dark"] .mm-card { background: rgba(44, 44, 46, 0.94); }
   color: var(--red);
   font-weight: 600;
 }
-@keyframes notice-marquee {
-  from { transform: translateY(0); }
-  to { transform: translateY(-50%); }
-}
 @media (prefers-reduced-motion: reduce) {
-  .notice-track { animation: none; }
+  .notice-track { transition: none; }
 }

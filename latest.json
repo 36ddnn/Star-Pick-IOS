@@ -1,10 +1,10 @@
 {
   "version": "1.4.4",
-  "versionCode": 375,
+  "versionCode": 376,
   "publishedAt": "2026-12-18",
   "force": 0,
   "content": "首页用户资料下方新增滚动公告栏，点击公告可在内置浏览器中打开链接。",
   "url": "https://gitee.com/dingyiyun/Star-Pick/raw/master/xingshiqutu-1.4.4.apk",
   "size": 1953078,
-  "sha256": "6b3fb6c7eae1c793a1fe027f9e496a1af98d81c7750d677b977e00396b871d19"
+  "sha256": "49ca1b1c16111bcbe4c511c81335dc6676d7e5b5718e52b6456c38f4f86ba2c6"
 }
