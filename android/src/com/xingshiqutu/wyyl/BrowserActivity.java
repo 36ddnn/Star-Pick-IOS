@@ -104,6 +104,7 @@ public class BrowserActivity extends Activity {
     private float adOverlayTouchStartX;
     private float adOverlayTouchStartY;
     private boolean adOverlayMoved;
+    private long adResumeAt;
     private Handler adHandler;
     private final Runnable adTick = new Runnable() {
         @Override public void run() {
@@ -116,10 +117,11 @@ public class BrowserActivity extends Activity {
             long delta = nowMs - adLastTickAt;
             adLastTickAt = nowMs;
             if (delta < 0) delta = 0;
+            boolean waiting = adResumeAt > 0 && nowMs < adResumeAt;
             boolean idle = adLastInteractionAt > 0 && nowMs - adLastInteractionAt > AD_IDLE_MS;
-            if (!idle) {
+            if (!idle && !waiting) {
                 adRemainingMs = Math.max(0L, adRemainingMs - delta);
-            } else if (!adRewardGranted) {
+            } else if (idle && !adRewardGranted) {
                 showAdIdlePrompt(true);
             }
             long elapsed = AD_TOTAL_MS - adRemainingMs;
@@ -360,10 +362,9 @@ public class BrowserActivity extends Activity {
                 } else if (action == MotionEvent.ACTION_MOVE) {
                     float dx = event.getX() - adOverlayTouchStartX;
                     float dy = event.getY() - adOverlayTouchStartY;
-                    if (Math.hypot(dx, dy) > dp(24)) adOverlayMoved = true;
+                    if (Math.hypot(dx, dy) > dp(8)) adOverlayMoved = true;
                 } else if (action == MotionEvent.ACTION_UP) {
-                    long duration = SystemClock.uptimeMillis() - adOverlayTouchStartAt;
-                    if (adOverlayMoved && duration >= 1000L) recordAdInteraction();
+                    if (adOverlayMoved) resumeAdAfterSwipe();
                 }
                 return true;
             }
@@ -453,6 +454,7 @@ public class BrowserActivity extends Activity {
         long nowMs = SystemClock.uptimeMillis();
         adLastTickAt = nowMs;
         adLastInteractionAt = nowMs;
+        adResumeAt = 0;
         updateAdTimerText();
         scheduleAdTick();
     }
@@ -465,7 +467,16 @@ public class BrowserActivity extends Activity {
 
     private void recordAdInteraction() {
         if (!adRewardMode || adRewardGranted) return;
+        adResumeAt = 0;
         adLastInteractionAt = SystemClock.uptimeMillis();
+        showAdIdlePrompt(false);
+    }
+
+    private void resumeAdAfterSwipe() {
+        if (!adRewardMode || adRewardGranted) return;
+        long resumeAt = SystemClock.uptimeMillis() + 1000L;
+        adResumeAt = resumeAt;
+        adLastInteractionAt = resumeAt;
         showAdIdlePrompt(false);
     }
 
@@ -700,6 +711,7 @@ public class BrowserActivity extends Activity {
             adPaused = false;
             adLastTickAt = SystemClock.uptimeMillis();
             if (adTimerStarted) adLastInteractionAt = adLastTickAt;
+            adResumeAt = 0;
             showAdIdlePrompt(false);
         }
     }
