@@ -1,10 +1,10 @@
 {
-  "version": "1.4.3",
-  "versionCode": 373,
-  "publishedAt": "2026-12-17",
+  "version": "1.4.4",
+  "versionCode": 374,
+  "publishedAt": "2026-12-18",
   "force": 0,
-  "content": "优化了音乐播放器体验。",
-  "url": "https://gitee.com/dingyiyun/Star-Pick/raw/master/xingshiqutu-1.4.3.apk",
+  "content": "首页用户资料下方新增滚动公告栏，点击公告可在内置浏览器中打开链接。",
+  "url": "https://gitee.com/dingyiyun/Star-Pick/raw/master/xingshiqutu-1.4.4.apk",
   "size": 1953078,
-  "sha256": "6f252d51434729444b1b27d071dabbc959526b178d5bcc410d9b166dee2336e9"
+  "sha256": "968d48fa66cda312a3bfc591f2ecd9e3207dda46428b9648f5205291bfcc6549"
 }

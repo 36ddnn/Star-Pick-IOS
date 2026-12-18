@@ -1,8 +1,8 @@
 (function () {
   'use strict';
 
-  const APP_VERSION = "1.4.3";
-  var APP_VERSION_CODE = 373;
+  const APP_VERSION = "1.4.4";
+  var APP_VERSION_CODE = 374;
   var REMOTE_BASE = 'https://gitee.com/dingyiyun/Star-Pick/raw/master';
   var REPO_PAGE = 'https://gitee.com/dingyiyun/Star-Pick';
   var API_BASE = 'https://api.videoparse.cn';
@@ -57,6 +57,12 @@
   var MAX_SAVES = 60;
   var MAX_RECORDS = 80;
   var CHANGELOG = [
+    {
+      version: '1.4.4',
+      notes: [
+        '首页用户资料下方新增滚动公告栏，点击公告可在内置浏览器中打开链接。'
+      ]
+    },
     {
       version: '1.4.3',
       notes: [
@@ -20689,6 +20695,164 @@
     return json;
   }
 
+  // ---------------- 首页滚动公告栏 ----------------
+  var homeNotices = [];
+  var homeNoticeLoading = null;
+  var homeNoticeHoldTimer = 0;
+
+  function parseAdminNotices(text) {
+    var source = String(text || '').trim();
+    if (!source) return [];
+    var records = [];
+    var whole = safeJson(source, null);
+    if (Array.isArray(whole)) records = whole;
+    else if (whole && typeof whole === 'object') records = [whole];
+    if (!records.length) {
+      // 远端 adm.json 是多个 JSON 对象逐行排列，这里按顶层括号切分并逐个解析。
+      var depth = 0;
+      var inString = false;
+      var escaping = false;
+      var start = -1;
+      for (var i = 0; i < source.length; i += 1) {
+        var ch = source.charAt(i);
+        if (inString) {
+          if (escaping) escaping = false;
+          else if (ch === '\\') escaping = true;
+          else if (ch === '"') inString = false;
+          continue;
+        }
+        if (ch === '"') { inString = true; continue; }
+        if (ch === '{' || ch === '[') {
+          if (depth === 0) start = i;
+          depth += 1;
+        } else if (ch === '}' || ch === ']') {
+          depth -= 1;
+          if (depth === 0 && start >= 0) {
+            var item = safeJson(source.slice(start, i + 1), null);
+            if (Array.isArray(item)) records = records.concat(item);
+            else if (item && typeof item === 'object') records.push(item);
+            start = -1;
+          }
+        }
+      }
+    }
+    var list = [];
+    records.forEach(function (item, index) {
+      if (!item || typeof item !== 'object') return;
+      var title = String(item['标题'] == null ? (item.title == null ? '' : item.title) : item['标题']).trim();
+      if (!title) return;
+      var orderValue = item['顺序'] == null ? item.order : item['顺序'];
+      var order = Number(orderValue);
+      if (orderValue == null || orderValue === '' || !isFinite(order)) order = index + 1;
+      var adValue = item['广告'] == null ? item.ad : item['广告'];
+      var ad = String(adValue == null ? '' : adValue).trim() === '是' || adValue === true;
+      var link = String(item['链接'] == null ? (item.link == null ? '' : item.link) : item['链接']).trim();
+      list.push({ order: order, index: index, title: title, ad: ad, link: link });
+    });
+    list.sort(function (a, b) {
+      if (a.order !== b.order) return a.order - b.order;
+      return a.index - b.index;
+    });
+    return list;
+  }
+
+  function openNoticeLink(url) {
+    var target = String(url || '').trim();
+    if (!/^https?:\/\//i.test(target)) return;
+    try {
+      if (Native && typeof Native.openBrowser === 'function' && Native.openBrowser(target)) return;
+    } catch (error) { }
+    try {
+      if (Native && typeof Native.openUrl === 'function' && Native.openUrl(target)) return;
+    } catch (error) { }
+    window.open(target, '_blank', 'noopener');
+  }
+
+  function renderHomeNotices() {
+    if (!dom.homeNotice || !dom.noticeTrack) return;
+    dom.noticeTrack.innerHTML = '';
+    dom.homeNotice.classList.remove('is-paused');
+    if (!homeNotices.length) {
+      dom.homeNotice.hidden = true;
+      return;
+    }
+    function buildGroup(hidden) {
+      var group = document.createElement('div');
+      group.className = 'notice-group';
+      if (hidden) group.setAttribute('aria-hidden', 'true');
+      homeNotices.forEach(function (item, index) {
+        var button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'notice-item';
+        button.setAttribute('data-notice-index', String(index));
+        if (hidden) button.tabIndex = -1;
+        if (item.ad) {
+          var badge = document.createElement('span');
+          badge.className = 'notice-ad';
+          badge.textContent = '[AD]';
+          button.appendChild(badge);
+        }
+        var label = document.createElement('span');
+        label.className = 'notice-title';
+        label.textContent = item.title;
+        button.appendChild(label);
+        group.appendChild(button);
+      });
+      return group;
+    }
+    var first = buildGroup(false);
+    dom.noticeTrack.appendChild(first);
+    dom.noticeTrack.appendChild(buildGroup(true));
+    dom.homeNotice.hidden = false;
+    var width = 0;
+    try { width = first.getBoundingClientRect().width; } catch (error) { width = 0; }
+    var seconds = width > 0 ? Math.max(10, Math.round(width / 48)) : 18;
+    dom.noticeTrack.style.animationDuration = seconds + 's';
+  }
+
+  function loadHomeNotices() {
+    if (homeNoticeLoading) return homeNoticeLoading;
+    homeNoticeLoading = (async function () {
+      try {
+        var url = REMOTE_BASE + '/adm.json?t=' + Date.now();
+        var response = await httpRequest('GET', url, '', '', {}, 12000);
+        if (!response || response.ok === false) return;
+        if (Number(response.status) === 404) return;
+        homeNotices = parseAdminNotices(responseText(response));
+        renderHomeNotices();
+      } catch (error) {
+        // 公告获取失败时保持现状，下次启动会再取。
+      } finally {
+        homeNoticeLoading = null;
+      }
+    })();
+    return homeNoticeLoading;
+  }
+
+  function bindHomeNotice() {
+    if (!dom.homeNotice) return;
+    dom.homeNotice.addEventListener('pointerdown', function () {
+      clearTimeout(homeNoticeHoldTimer);
+      dom.homeNotice.classList.add('is-paused');
+    });
+    function releaseNotice() {
+      clearTimeout(homeNoticeHoldTimer);
+      homeNoticeHoldTimer = setTimeout(function () {
+        if (dom.homeNotice) dom.homeNotice.classList.remove('is-paused');
+      }, 800);
+    }
+    dom.homeNotice.addEventListener('pointerup', releaseNotice);
+    dom.homeNotice.addEventListener('pointercancel', releaseNotice);
+    dom.homeNotice.addEventListener('pointerleave', releaseNotice);
+    dom.homeNotice.addEventListener('click', function (event) {
+      var button = event.target.closest('[data-notice-index]');
+      if (!button) return;
+      var index = Number(button.getAttribute('data-notice-index'));
+      var item = homeNotices[index];
+      if (item) openNoticeLink(item.link);
+    });
+  }
+
   function versionValue(latest) {
     var code = Number(latest.versionCode || latest.version_code || latest.code || 0);
     if (code) return code;
@@ -22506,6 +22670,7 @@
     await syncTime(false);
     renderInfo();
     refreshAccount(false).catch(function () { });
+    loadHomeNotices().catch(function () { });
 
     if (!action && !state.data.meta.tourSeen && !state.offlineOnly) {
       await new Promise(function (resolve) {
@@ -22649,6 +22814,9 @@
     dom.clearBtn = $('#clearBtn');
     dom.resultArea = $('#resultArea');
     dom.alertStack = $('#alertStack');
+    dom.homeNotice = $('#homeNotice');
+    dom.noticeTrack = $('#noticeTrack');
+    bindHomeNotice();
     dom.tabbar = $('#tabbar');
     dom.tabLiquid = $('#tabLiquid');
     dom.themeToggle = $('#themeToggle');

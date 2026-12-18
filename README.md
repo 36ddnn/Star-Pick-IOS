@@ -4,7 +4,7 @@
 
 <img src="ic_launcher.png" width="128" />
 
-![版本](https://img.shields.io/badge/版本-1.4.3-2f6bff?style=flat-square)
+![版本](https://img.shields.io/badge/版本-1.4.4-2f6bff?style=flat-square)
 ![平台](https://img.shields.io/badge/Android-7.0%2B-3ddc84?style=flat-square)
 ![体积](https://img.shields.io/badge/安装包-约%201.85%20MB-6b6f76?style=flat-square)
 ![语言](https://img.shields.io/badge/Java%20%2B%20WebView-原生-b07219?style=flat-square)
@@ -28,9 +28,9 @@
 <div align="center">
 
 ## 下载
-[![下载](https://img.shields.io/badge/下载-最新版-28a745?style=for-the-badge)](https://gitee.com/dingyiyun/Star-Pick/raw/master/xingshiqutu-1.4.3.apk)
-[![发行版](https://img.shields.io/badge/发行版-Release-25b364?style=for-the-badge)](https://gitee.com/dingyiyun/Star-Pick/releases/tag/v1.4.3)
-[![Android](https://img.shields.io/badge/下载-APK-green?style=for-the-badge)](https://gitee.com/dingyiyun/Star-Pick/releases/download/v1.4.3/xingshiqutu-1.4.3.apk)
+[![下载](https://img.shields.io/badge/下载-最新版-28a745?style=for-the-badge)](https://gitee.com/dingyiyun/Star-Pick/raw/master/xingshiqutu-1.4.4.apk)
+[![发行版](https://img.shields.io/badge/发行版-Release-25b364?style=for-the-badge)](https://gitee.com/dingyiyun/Star-Pick/releases/tag/v1.4.4)
+[![Android](https://img.shields.io/badge/下载-APK-green?style=for-the-badge)](https://gitee.com/dingyiyun/Star-Pick/releases/download/v1.4.4/xingshiqutu-1.4.4.apk)
 
 </div>
 
@@ -72,7 +72,7 @@
 pwsh -NoProfile -ExecutionPolicy Bypass -File "scripts\build_apk.ps1"
 
 # 产物：
-#   output\xingshiqutu-1.4.3.apk      安装包本体
+#   output\xingshiqutu-1.4.4.apk      安装包本体
 ```
 
 构建会把 `web/` 整个复制进 `android/assets/www` 再打包，所以改界面也必须重新构建，已安装的包不会自己变。
@@ -91,7 +91,7 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File "scripts\build_release.ps1"
 ### 安装
 
 ```bash
-adb install -r "output\xingshiqutu-1.4.3.apk"
+adb install -r "output\xingshiqutu-1.4.4.apk"
 ```
 
 或者把 APK 拷进手机点开安装，允许「安装未知来源应用」即可。
@@ -146,10 +146,10 @@ xingshi/
 │   ├── make_readme.mjs           # 生成两份 README
 │   └── git_snapshot.ps1          # 本地提交
 ├── output/                       # 每次发版的交付物
-│   ├── xingshiqutu-1.4.3.apk
+│   ├── xingshiqutu-1.4.4.apk
 │   ├── 发行版本/                  # 直接上传仓库
-│   │   ├── xingshiqutu-1.4.3.apk
-│   │   └── 更新日志-1.4.3.md
+│   │   ├── xingshiqutu-1.4.4.apk
+│   │   └── 更新日志-1.4.4.md
 │   ├── latest.json
 │   └── README.md
 ├── latest.json                   # 版本与下载信息
@@ -159,7 +159,7 @@ xingshi/
 
 ## 本版更新
 
-- 优化了音乐播放器体验。
+- 首页用户资料下方新增滚动公告栏，点击公告可在内置浏览器中打开链接。
 
 ## 常见问题
 

@@ -9806,3 +9806,66 @@ html[data-theme="dark"] .mm-card { background: rgba(44, 44, 46, 0.94); }
 .music-credits-empty { margin: 0; font-size: 14px; color: var(--text-3); }
 .music-credits-block.is-meta p { display: flex; justify-content: space-between; gap: 16px; font-size: 14px; }
 .music-credits-block.is-meta span { color: var(--text-3); }
+
+/* 首页公告栏：用户资料下方横向滚动，点击条目在内置浏览器打开链接 */
+.home-notice {
+  display: flex;
+  align-items: center;
+  height: 36px;
+  margin-top: 8px;
+  overflow: hidden;
+  border-radius: var(--radius-10);
+  background: var(--surface);
+}
+.home-notice[hidden] { display: none; }
+.notice-icon {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  color: var(--muted);
+}
+.notice-viewport {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  overflow: hidden;
+}
+.notice-track {
+  display: flex;
+  align-items: center;
+  width: max-content;
+  height: 100%;
+  animation: notice-marquee 18s linear infinite;
+  will-change: transform;
+}
+.home-notice.is-paused .notice-track { animation-play-state: paused; }
+.notice-group {
+  display: flex;
+  align-items: center;
+  height: 100%;
+}
+.notice-item {
+  display: inline-flex;
+  align-items: center;
+  height: 36px;
+  padding: 0 16px;
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 20px;
+  white-space: nowrap;
+}
+.notice-ad {
+  margin-right: 4px;
+  color: var(--red);
+  font-weight: 600;
+}
+@keyframes notice-marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .notice-track { animation: none; }
+}
