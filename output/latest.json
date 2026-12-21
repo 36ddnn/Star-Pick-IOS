@@ -1,10 +1,10 @@
 {
-  "version": "1.4.6",
-  "versionCode": 389,
+  "version": "1.4.7",
+  "versionCode": 390,
   "publishedAt": "2026-12-21",
   "force": 0,
-  "content": "修复音乐播放页开启自动隐藏底部栏后，底栏隐藏时播放控件没有随屏幕尺寸自适应的问题。",
-  "url": "https://gitee.com/dingyiyun/Star-Pick/raw/master/xingshiqutu-1.4.6.apk",
-  "size": 1957174,
-  "sha256": "2def11c4d265aa81e5a596cbb7db3a13a4568325983bfca5e55e4c73ed5fa616"
+  "content": "推荐歌单现在支持每日自动更新和下拉即时刷新，并会避开最近几批已出现的歌单；刷新失败时保留原歌单并可重试。",
+  "url": "https://gitee.com/dingyiyun/Star-Pick/raw/master/xingshiqutu-1.4.7.apk",
+  "size": 1961270,
+  "sha256": "5d3ca651058939fa019785e885aecb5f3b056be90c3b33715014e3ffdf32c330"
 }

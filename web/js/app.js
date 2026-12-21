@@ -1,8 +1,8 @@
 (function () {
   'use strict';
 
-  const APP_VERSION = "1.4.6";
-  var APP_VERSION_CODE = 389;
+  const APP_VERSION = "1.4.7";
+  var APP_VERSION_CODE = 390;
   var REMOTE_BASE = 'https://gitee.com/dingyiyun/Star-Pick/raw/master';
   var REPO_PAGE = 'https://gitee.com/dingyiyun/Star-Pick';
   var API_BASE = 'https://api.videoparse.cn';
@@ -59,6 +59,12 @@
   var MAX_SAVES = 60;
   var MAX_RECORDS = 80;
   var CHANGELOG = [
+    {
+      version: '1.4.7',
+      notes: [
+        '推荐歌单现在支持每日自动更新和下拉即时刷新，并会避开最近几批已出现的歌单；刷新失败时保留原歌单并可重试。'
+      ]
+    },
     {
       version: '1.4.6',
       notes: [
@@ -468,7 +474,7 @@
         lang: 'zh-Hant',
       parseMode: 'default',
     subtitleKey: '',
-        msCache: { at: 0, rec: [], hot: [], newest: [], cat: {} },
+        msCache: { at: 0, rec: [], hot: [], newest: [], cat: {}, recDay: '', recHistory: [] },
         onlineSourceKey: '',
         playQuality: 'auto',
         soundEffect: 'off',
@@ -787,13 +793,20 @@
       // 搜索页缓存（榜单 / 歌单）也跟着存档，冷启动先拿它铺首屏
       var msCacheRaw = input.settings.msCache;
       if (isObject(msCacheRaw)) {
-        var msCacheOut = { at: Math.max(0, Number(msCacheRaw.at) || 0), rec: [], hot: [], newest: [], cat: {} };
+        var msCacheOut = { at: Math.max(0, Number(msCacheRaw.at) || 0), rec: [], hot: [], newest: [], cat: {}, recDay: '', recHistory: [] };
         ['rec', 'hot', 'newest'].forEach(function (key) {
           if (Array.isArray(msCacheRaw[key])) msCacheOut[key] = msCacheRaw[key].filter(isObject).slice(0, 12);
         });
         if (isObject(msCacheRaw.cat)) {
           Object.keys(msCacheRaw.cat).slice(0, 12).forEach(function (key) {
             if (Array.isArray(msCacheRaw.cat[key])) msCacheOut.cat[key] = msCacheRaw.cat[key].filter(isObject).slice(0, 12);
+          });
+        }
+        var recDay = typeof msCacheRaw.recDay === 'string' ? msCacheRaw.recDay : '';
+        if (/^\d{4}-\d{2}-\d{2}$/.test(recDay)) msCacheOut.recDay = recDay;
+        if (Array.isArray(msCacheRaw.recHistory)) {
+          msCacheOut.recHistory = msCacheRaw.recHistory.filter(Array.isArray).slice(0, MS_REC_HISTORY_BATCHES).map(function (batch) {
+            return batch.filter(function (id) { return id !== null && id !== undefined; }).map(String).slice(0, MS_REC_SIZE);
           });
         }
         base.settings.msCache = msCacheOut;
@@ -10559,26 +10572,126 @@
     return '<p class="ms-empty">' + esc(text || '加载失败，点此重试') + '</p>';
   }
 
-  async function msLoadLists(box, catId) {
-    if (!box) return;
-    box.innerHTML = msLoadingHtml();
-    try {
-      var json = await qqPcJson('https://c.y.qq.com/splcloud/fcgi-bin/fcg_get_diss_by_tag.fcg?categoryId=' + encodeURIComponent(catId) + '&sortId=5&sin=0&ein=5&utf8=1&format=json');
-      var list = ((json.data || {}).list || []).map(function (item) {
-        var count = Number(item.listen_num || item.listennum || 0);
-        return {
-          id: item.dissid,
-          name: item.dissname,
-          cover: item.imgurl,
-          meta: count ? (count > 10000 ? (Math.round(count / 1000) / 10) + ' 万播放' : count + ' 播放') : ''
-        };
-      }).filter(function (item) { return item.id; });
-      msCache().rec = list;
-      box.innerHTML = list.length ? list.map(msCardHtml).join('') : msErrorHtml('暂无歌单');
-    } catch (error) {
-      box.innerHTML = msErrorHtml();
-      box.classList.add('is-retry');
+  var MS_REC_SIZE = 5;
+  var MS_REC_HISTORY_BATCHES = 3;
+  var MS_REC_POOL_EIN = 59;
+  var msRecPending = null;
+  var msRecAutoBusy = false;
+
+  function msTodayKey() {
+    var now = new Date();
+    function pad(n) { return n < 10 ? '0' + n : String(n); }
+    return now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate());
+  }
+
+  function msShuffle(list, random) {
+    var rand = typeof random === 'function' ? random : Math.random;
+    var copy = list.slice();
+    for (var i = copy.length - 1; i > 0; i -= 1) {
+      var j = Math.floor(rand() * (i + 1));
+      var temp = copy[i];
+      copy[i] = copy[j];
+      copy[j] = temp;
     }
+    return copy;
+  }
+
+  function msRecHistoryIds() {
+    var cache = msCache();
+    if (!Array.isArray(cache.recHistory)) cache.recHistory = [];
+    return cache.recHistory.filter(function (batch) { return Array.isArray(batch); }).map(function (batch) {
+      return batch.map(function (id) { return String(id); });
+    });
+  }
+
+  // 先挑最近几批都没出现过的；候选取完了再放宽为只避开上一批，最后才允许重复。
+  function msPickRecommendations(pool, history, random) {
+    var unique = [];
+    var seenPool = {};
+    (pool || []).forEach(function (item) {
+      if (!item || item.id === undefined || item.id === null) return;
+      var id = String(item.id);
+      if (seenPool[id]) return;
+      seenPool[id] = true;
+      unique.push(item);
+    });
+    var size = Math.min(MS_REC_SIZE, unique.length);
+    if (!size) return [];
+    if (!Array.isArray(history)) history = msRecHistoryIds();
+    history = history.map(function (batch) { return (Array.isArray(batch) ? batch : []).map(function (id) { return String(id); }); });
+    var previous = history[0] || [];
+    var recent = {};
+    history.forEach(function (batch) { batch.forEach(function (id) { recent[id] = true; }); });
+    var prevSet = {};
+    previous.forEach(function (id) { prevSet[id] = true; });
+    var picked = [];
+    var pickedIds = {};
+    function fill(candidates) {
+      msShuffle(candidates, random).forEach(function (item) {
+        if (picked.length >= size) return;
+        var id = String(item.id);
+        if (pickedIds[id]) return;
+        pickedIds[id] = true;
+        picked.push(item);
+      });
+    }
+    fill(unique.filter(function (item) { return !recent[String(item.id)]; }));
+    fill(unique.filter(function (item) { return !prevSet[String(item.id)]; }));
+    fill(unique);
+    return picked;
+  }
+
+  async function msFetchRecommendationPool() {
+    var json = await qqPcJson('https://c.y.qq.com/splcloud/fcgi-bin/fcg_get_diss_by_tag.fcg?categoryId=10000000&sortId=5&sin=0&ein=' + MS_REC_POOL_EIN + '&utf8=1&format=json');
+    return ((json.data || {}).list || []).map(function (item) {
+      var count = Number(item.listen_num || item.listennum || 0);
+      return {
+        id: item.dissid,
+        name: item.dissname,
+        cover: item.imgurl,
+        meta: count ? (count > 10000 ? (Math.round(count / 1000) / 10) + ' 万播放' : count + ' 播放') : ''
+      };
+    }).filter(function (item) { return item.id; });
+  }
+
+  async function msFetchRecommendations(box) {
+    var cache = msCache();
+    var had = cache.rec.length > 0;
+    // 刷新时保留旧卡片，成功后再一次性替换，失败也不会把列表清空。
+    if (!had) box.innerHTML = msLoadingHtml();
+    try {
+      var pool = await msFetchRecommendationPool();
+      if (!pool.length) throw new Error('暂无歌单');
+      var picked = msPickRecommendations(pool);
+      if (!picked.length) throw new Error('暂无歌单');
+      cache = msCache();
+      var history = msRecHistoryIds();
+      history.unshift(picked.map(function (item) { return String(item.id); }));
+      cache.recHistory = history.slice(0, MS_REC_HISTORY_BATCHES);
+      cache.rec = picked;
+      cache.recDay = msTodayKey();
+      persistSoon();
+      box.innerHTML = picked.map(msCardHtml).join('');
+      box.classList.remove('is-retry');
+      return true;
+    } catch (error) {
+      if (!had) box.innerHTML = msErrorHtml();
+      box.classList.add('is-retry');
+      return false;
+    }
+  }
+
+  function msLoadRecommendations(box) {
+    if (!box) return Promise.resolve(false);
+    if (msRecPending) return msRecPending;
+    msRecPending = msFetchRecommendations(box).then(function (ok) {
+      msRecPending = null;
+      return ok;
+    }, function () {
+      msRecPending = null;
+      return false;
+    });
+    return msRecPending;
   }
 
   async function msLoadRank(box, topid, cacheKey) {
@@ -10973,29 +11086,20 @@
   // ---- 搜索页缓存：拉到的榜单 / 歌单先落本地，下次进来先用缓存秒开 ----
   function msCache() {
     var settings = msPrefs();
-    if (!isObject(settings.msCache)) settings.msCache = { at: 0, rec: [], hot: [], newest: [], cat: {} };
+    if (!isObject(settings.msCache)) settings.msCache = { rec: [], hot: [], newest: [], cat: {}, recDay: '', recHistory: [] };
     var cache = settings.msCache;
     if (!Array.isArray(cache.rec)) cache.rec = [];
     if (!Array.isArray(cache.hot)) cache.hot = [];
     if (!Array.isArray(cache.newest)) cache.newest = [];
     if (!isObject(cache.cat)) cache.cat = {};
-    if (!isFinite(Number(cache.at))) cache.at = 0;
+    if (typeof cache.recDay !== 'string') cache.recDay = '';
+    if (!Array.isArray(cache.recHistory)) cache.recHistory = [];
     return cache;
   }
 
-  function msCacheStamp() {
-    var cache = msCache();
-    cache.at = Date.now();
-    persistSoon();
-  }
-
-  // 当天是否已经刷过一次（跨天 / 首次进入都要自动刷一次）
-  function msRefreshedToday() {
-    var at = Number(msCache().at) || 0;
-    if (!at) return false;
-    var last = new Date(at);
-    var now = new Date();
-    return last.getFullYear() === now.getFullYear() && last.getMonth() === now.getMonth() && last.getDate() === now.getDate();
+  // 推荐歌单当天是否已经成功刷新过（跨天 / 首次进入都要自动刷一次）
+  function msRecRefreshedToday() {
+    return msCache().recDay === msTodayKey();
   }
 
   function msPaintCache(body) {
@@ -11013,17 +11117,36 @@
   }
 
   // 刷新 = 真的再调一次网页接口，成功后就着 loaders 把结果写进本地缓存
-  function msRefreshSections(body) {
-    if (!body) return Promise.resolve();
-    return Promise.all([
-      msLoadLists(body.querySelector('#msRec'), '10000000'),
+  async function msRefreshSections(body) {
+    if (!body) return false;
+    var results = await Promise.all([
+      msLoadRecommendations(body.querySelector('#msRec')),
       msLoadRank(body.querySelector('#msHot'), '26', 'hot'),
       msLoadRank(body.querySelector('#msNew'), '27', 'newest'),
       msLoadCategorySongs(body.querySelector('#msCat'), msView.cat)
-    ]).then(function () {
-      msCacheStamp();
+    ]);
+    return !!results[0];
+  }
+
+  function msSectionsCached() {
+    var cache = msCache();
+    return !!(cache.hot.length && cache.newest.length && (cache.cat[String(msView.cat)] || []).length);
+  }
+
+  // 每天第一次进搜索页（或隔天回到 App 时）只轮换「为你推荐」，榜单保持原样。
+  function msAutoRefreshRecommendations() {
+    if (msRecAutoBusy || msRecRefreshedToday()) return;
+    if (state.tab !== 'music' || state.musicPane !== 'search') return;
+    var entry = msView.entry;
+    if (!entry || !entry.page || !entry.page.isConnected || !entry.body) return;
+    var box = entry.body.querySelector('#msRec');
+    if (!box) return;
+    msRecAutoBusy = true;
+    msLoadRecommendations(box).then(function (ok) {
+      msRecAutoBusy = false;
+      if (!ok) toast('推荐歌单刷新失败，请下拉重试');
     }, function () {
-      msCacheStamp();
+      msRecAutoBusy = false;
     });
   }
 
@@ -11072,10 +11195,12 @@
       indicator.classList.add('is-refreshing');
       label.textContent = '正在刷新';
       render(THRESHOLD, false);
-      try { await msRefreshSections(body); } catch (error) { }
+      var ok = false;
+      try { ok = await msRefreshSections(body); } catch (error) { }
       refreshing = false;
       indicator.classList.remove('is-refreshing');
-      label.textContent = '已刷新';
+      label.textContent = ok ? '已刷新' : '刷新失败';
+      if (!ok) toast('推荐歌单刷新失败，请下拉重试');
       settle();
     }
 
@@ -11194,6 +11319,13 @@
         msView.entry = page;
         var body = page.body;
         body.addEventListener('click', function (event) {
+          var recEmpty = event.target.closest('#msRec .ms-empty');
+          if (recEmpty) {
+            msLoadRecommendations(body.querySelector('#msRec')).then(function (ok) {
+              if (!ok) toast('推荐歌单刷新失败，请稍后再试');
+            });
+            return;
+          }
           var chip = event.target.closest('[data-ms-cat]');
           if (chip) {
             msView.cat = chip.getAttribute('data-ms-cat');
@@ -11259,8 +11391,14 @@
         bindSearchPull(page);
         msPaintCache(body);
         if (keyword) msSearchPrefill(body, keyword);
-        // 当天第一次进搜索页（或从来没缓存过）自动刷一次，把结果落到本地
-        else if (!msRefreshedToday()) msRefreshSections(body);
+        // 首次进来先把榜单 / 分类拉出来；之后每天第一次进来只换推荐歌单
+        if (!msSectionsCached()) {
+          msRefreshSections(body).then(function (ok) {
+            if (!ok) toast('推荐歌单刷新失败，请下拉重试');
+          });
+        } else {
+          msAutoRefreshRecommendations();
+        }
       },
       onClose: function () {
         msView.entry = null;
@@ -22222,6 +22360,7 @@
       if (!document.hidden) {
         syncDesktopLyricPage();
         try { musicPulseResume(); } catch (error) { }
+        msAutoRefreshRecommendations();
         return;
       }
       try { if (Native && typeof Native.musicLyricPage === 'function') Native.musicLyricPage(false); } catch (error) { }
@@ -23068,6 +23207,7 @@
       onlineSongKey: onlineSongKey,
       onlineSameSong: onlineSameSong,
       musicDupKey: musicDupKey,
+      msPickRecommendations: function (pool, history) { return msPickRecommendations(pool, history); },
       saveCategoryOf: saveCategoryOf,
       updateNotesHtml: updateNotesHtml,
       normalizeData: function (raw) { return normalizeData(raw); },
@@ -23483,10 +23623,6 @@
     bbhjEnter();
   }
 })();
-
-
-
-
 
 
 

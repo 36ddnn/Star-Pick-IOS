@@ -234,6 +234,47 @@ export default [
       var heads=(html.split('update-notes-title').length-1);
       if(heads>4)return {ok:false,detail:'分组数 '+heads};
       return {ok:true};`
+  },
+  {
+    id: 'rec-rotate',
+    bug: '「为你推荐」一直请求同一批热门歌单，刷新后内容不变（1.4.6 推荐歌单轮换）',
+    iterations: 100,
+    gen: (rng) => {
+      const size = int(rng, 0, 60);
+      const pool = Array.from({ length: size }, (_, i) => ({ id: 'pl' + i, name: '歌单' + i }));
+      const history = [];
+      for (let i = 0; i < int(rng, 0, 3); i++) {
+        const batch = [];
+        const target = Math.min(5, size);
+        while (batch.length < target) {
+          const id = 'pl' + int(rng, 0, size - 1);
+          if (batch.indexOf(id) < 0) batch.push(id);
+        }
+        history.push(batch);
+      }
+      return { pool, history };
+    },
+    shrink: () => [],
+    check: `var P=window.__xsProbe,pool=input.pool,hist=input.history;
+      function ids(arr){return arr.map(function(x){return String(x.id||x)});}
+      var got=ids(P.msPickRecommendations(pool,hist)),uniq={};
+      pool.forEach(function(x){uniq[String(x.id)]=true;});
+      var want=Math.min(5,pool.length);
+      if(got.length!==want)return {ok:false,detail:'数量 '+got.length+' != '+want};
+      var seen={};
+      for(var i=0;i<got.length;i++){
+        if(!uniq[got[i]])return {ok:false,detail:'不在候选池 '+got[i]};
+        if(seen[got[i]])return {ok:false,detail:'同批重复 '+got[i]};
+        seen[got[i]]=true;
+      }
+      if(pool.length>=10){
+        var h=[],last=null;
+        for(var r=0;r<8;r++){
+          var pick=ids(P.msPickRecommendations(pool,h));
+          if(last){for(var k=0;k<pick.length;k++)if(last.indexOf(pick[k])>=0)return {ok:false,detail:'第'+r+'轮仍与上一批重复 '+pick[k]};}
+          h.unshift(pick);h=h.slice(0,3);last=pick;
+        }
+      }
+      return {ok:true};`
   }
 ];
-
