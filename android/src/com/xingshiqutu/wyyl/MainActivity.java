@@ -253,6 +253,9 @@ public class MainActivity extends Activity {
 
   private Bitmap musicArt;
   private boolean musicNotifActive = false;
+  private volatile boolean castActive = false;
+  private volatile String castDeviceName = "";
+  private final ExecutorService castIo = Executors.newSingleThreadExecutor();
   private final Handler musicStateHandler = new Handler(Looper.getMainLooper());
   private final Runnable musicStateTick = new Runnable() {
     @Override public void run() {
@@ -1044,6 +1047,7 @@ public class MainActivity extends Activity {
   private void postMusicNotification() {
     Bitmap large = musicArt != null ? musicArt : appIconBitmap();
     try {
+      boolean casting = castActive;
       Intent open = new Intent(this, MainActivity.class);
       open.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
       int flags = PendingIntent.FLAG_UPDATE_CURRENT;
@@ -1055,25 +1059,33 @@ public class MainActivity extends Activity {
           : new Notification.Builder(this);
       builder.setSmallIcon(R.drawable.ic_stat_music)
           .setContentTitle(musicTitle.isEmpty() ? "星拾音乐" : musicTitle)
-          .setContentText(notificationArtist())
+          .setContentText(casting
+              ? "正在投放到 " + (castDeviceName.isEmpty() ? "设备" : castDeviceName)
+              : notificationArtist())
           .setContentIntent(content)
           .setOnlyAlertOnce(true)
-          .setOngoing(false)
+          .setOngoing(musicPlaying || casting)
           .setAutoCancel(false)
           .setShowWhen(false)
           .setColor(0xFF022161)
           .setVisibility(Notification.VISIBILITY_PUBLIC)
           .setDeleteIntent(musicActionPending(MusicActionReceiver.ACTION_CLOSE, 4));
       if (large != null) builder.setLargeIcon(large);
-      builder.addAction(musicNotificationAction(R.drawable.ic_music_prev, "上一首", MusicActionReceiver.ACTION_PREV, 1));
-      builder.addAction(musicNotificationAction(
-          musicPlaying ? R.drawable.ic_music_pause : R.drawable.ic_music_play,
-          musicPlaying ? "暂停" : "播放", MusicActionReceiver.ACTION_TOGGLE, 2));
-      builder.addAction(musicNotificationAction(R.drawable.ic_music_next, "下一首", MusicActionReceiver.ACTION_NEXT, 3));
+      if (casting) {
+        builder.addAction(musicNotificationAction(
+            R.drawable.ic_music_stop, "停止投放", MusicActionReceiver.ACTION_CLOSE, 5));
+      } else {
+        builder.addAction(musicNotificationAction(R.drawable.ic_music_prev, "上一首", MusicActionReceiver.ACTION_PREV, 1));
+        builder.addAction(musicNotificationAction(
+            musicPlaying ? R.drawable.ic_music_pause : R.drawable.ic_music_play,
+            musicPlaying ? "暂停" : "播放", MusicActionReceiver.ACTION_TOGGLE, 2));
+        builder.addAction(musicNotificationAction(R.drawable.ic_music_next, "下一首", MusicActionReceiver.ACTION_NEXT, 3));
+      }
       if (musicSession != null) {
         Notification.MediaStyle style = new Notification.MediaStyle()
-            .setMediaSession(musicSession.getSessionToken())
-            .setShowActionsInCompactView(0, 1, 2);
+            .setMediaSession(musicSession.getSessionToken());
+        if (casting) style.setShowActionsInCompactView(0);
+        else style.setShowActionsInCompactView(0, 1, 2);
         builder.setStyle(style);
       }
       Notification notification = builder.build();
@@ -1081,8 +1093,8 @@ public class MainActivity extends Activity {
       if (manager != null) manager.notify(NOTIF_MUSIC, notification);
       musicNotifActive = true;
       // 有歌在播就挂前台服务，避免息屏/长时间后台被系统回收
-      if (musicPlaying) MusicPlaybackService.start(this, notification);
-      updateMusicSession(musicPlaying);
+      if (musicPlaying || casting) MusicPlaybackService.start(this, notification);
+      updateMusicSession(!casting && musicPlaying);
     } catch (Exception ignored) { }
   }
 
@@ -2215,6 +2227,10 @@ public class MainActivity extends Activity {
     stopLyricTicker();
     hideDesktopLyric();
     musicRelease();
+    // 不等正在进行的局域网请求：销毁时只把断开投放交给后台线程，避免卡住主线程。
+    new Thread(new Runnable() {
+      @Override public void run() { DlnaCaster.stop(); }
+    }, "dlna-stop-destroy").start();
     clearMusicNotification();
     if (musicSession != null) {
       try { musicSession.release(); } catch (Exception ignored) { }
@@ -2222,6 +2238,7 @@ public class MainActivity extends Activity {
     }
     if (instance == this) instance = null;
     io.shutdownNow();
+    castIo.shutdownNow();
     if (webView != null) {
       webView.removeJavascriptInterface("XingshiNative");
       webView.destroy();
@@ -4957,6 +4974,79 @@ public class MainActivity extends Activity {
       return out.toString();
     }
 
+    @JavascriptInterface
+    public String castDiscover(final String id) {
+      final String requestId = id == null ? "" : id;
+      castIo.execute(new Runnable() {
+        @Override public void run() {
+          emit(requestId, DlnaCaster.discover(MainActivity.this));
+        }
+      });
+      return "";
+    }
+
+    @JavascriptInterface
+    public String castStart(final String id, final String deviceId, final String source,
+                            final String title, final String artist, final String cover) {
+      final String requestId = id == null ? "" : id;
+      castIo.execute(new Runnable() {
+        @Override public void run() {
+          JSONObject out;
+          try {
+            String target = source == null ? "" : source;
+            String origin = AudioProxy.origin(target);
+            if (origin != null && !origin.isEmpty()) target = origin;
+            String local = localMediaPath(target);
+            if (local != null && !local.isEmpty()) target = local;
+            out = DlnaCaster.start(MainActivity.this, deviceId, target, title, artist, cover);
+          } catch (Exception error) {
+            out = new JSONObject();
+            try {
+              out.put("ok", false);
+              out.put("message", error.getMessage() == null ? "投放失败" : error.getMessage());
+            } catch (Exception ignored) { }
+          }
+          final JSONObject result = out;
+          final boolean succeeded = result.optBoolean("ok", false);
+          JSONObject device = result.optJSONObject("device");
+          final String name = device == null ? "" : device.optString("name", "");
+          runOnUiThread(new Runnable() {
+            @Override public void run() {
+              if (succeeded) {
+                castActive = true;
+                castDeviceName = name;
+              } else if (!DlnaCaster.isActive()) {
+                castActive = false;
+                castDeviceName = "";
+              }
+              if (musicNotifActive) postMusicNotification();
+              emit(requestId, result);
+            }
+          });
+        }
+      });
+      return "";
+    }
+
+    @JavascriptInterface
+    public String castStop(final String id) {
+      final String requestId = id == null ? "" : id;
+      castIo.execute(new Runnable() {
+        @Override public void run() {
+          final JSONObject out = DlnaCaster.stop();
+          runOnUiThread(new Runnable() {
+            @Override public void run() {
+              castActive = false;
+              castDeviceName = "";
+              if (musicNotifActive) postMusicNotification();
+              emit(requestId, out);
+            }
+          });
+        }
+      });
+      return "";
+    }
+
     private void refreshMusicSession(final boolean playing) {
       runOnUiThread(new Runnable() {
         @Override public void run() { updateMusicSession(playing); }
@@ -7259,5 +7349,3 @@ public class MainActivity extends Activity {
     }
   }
 }
-
-

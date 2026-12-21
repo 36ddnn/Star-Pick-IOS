@@ -58,6 +58,11 @@ final class AudioProxy {
     }
   }
 
+  /** 投放时直接把本机媒体请求转给上游，复用同一套请求头和跳转处理。 */
+  static void relayTo(Socket client, String method, String url, String range) {
+    relay(client, method, url, range);
+  }
+
   private static boolean ensureStarted() {
     if (server != null && !server.isClosed()) return true;
     try {

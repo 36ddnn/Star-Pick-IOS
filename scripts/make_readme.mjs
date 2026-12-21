@@ -6,7 +6,7 @@ if (!changelogMatch) throw new Error('CHANGELOG not found');
 const firstEntry = changelogMatch[1].match(/version: '([^']+)',\s*notes: \[([\s\S]*?)\]/);
 if (!firstEntry) throw new Error('CHANGELOG entry not found');
 const version = firstEntry[1];
-const versionCode = '390'
+const versionCode = '391'
 
 // 更新日志：直接取应用内 CHANGELOG 第一条，改日志只改 app.js 一处
 const notes = firstEntry[2].split('\n').map(function (line) {
@@ -43,7 +43,6 @@ if (out.includes('| versionCode | 18 |')) throw new Error('versionCode not repla
 writeFileSync('README.md', out, 'utf8');
 writeFileSync('output/README.md', out, 'utf8');
 console.log(JSON.stringify({ bytes: Buffer.byteLength(out), lines: out.split('\n').length }));
-
 
 
 

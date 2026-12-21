@@ -2,7 +2,7 @@
   'use strict';
 
   const APP_VERSION = "1.4.7";
-  var APP_VERSION_CODE = 390;
+  var APP_VERSION_CODE = 391;
   var REMOTE_BASE = 'https://gitee.com/dingyiyun/Star-Pick/raw/master';
   var REPO_PAGE = 'https://gitee.com/dingyiyun/Star-Pick';
   var API_BASE = 'https://api.videoparse.cn';
@@ -62,7 +62,8 @@
     {
       version: '1.4.7',
       notes: [
-        '推荐歌单现在支持每日自动更新和下拉即时刷新，并会避开最近几批已出现的歌单；刷新失败时保留原歌单并可重试。'
+        '推荐歌单现在支持每日自动更新和下拉即时刷新，并会避开最近几批已出现的歌单；刷新失败时保留原歌单并可重试。',
+        '音乐播放菜单新增设备投放，可将当前歌曲投放到同一 Wi‑Fi 下的 DLNA 设备播放；创建电台已移到添加到播放列表。'
       ]
     },
     {
@@ -4413,7 +4414,10 @@
   function musicTagChips(entry) {
     if (!entry) return '';
     return '<button class="mp-tag" type="button" data-mq>' + esc(musicQualityLabel(entry)) + '</button>' +
-      '<button class="mp-tag" type="button" data-me>' + esc(musicEffectChipLabel()) + '</button>';  }
+      '<button class="mp-tag" type="button" data-me>' + esc(musicEffectChipLabel()) + '</button>' +
+      (musicCast.active && musicCast.entryId === entry.id
+        ? '<button class="mp-tag is-cast" type="button" data-mcast>投放到 ' + esc(musicCast.deviceName || '设备') + '</button>'
+        : '');  }
 
   function musicPreparedWait(timeout) {
     return new Promise(function (resolve) {
@@ -5357,6 +5361,8 @@
   var musicNotifAsked = false;
 
   function musicStop() {
+    if (musicCast.active) musicCastStop(false);
+    else musicCastSerial += 1;
     musicLoadingEnd();
     if (Native && typeof Native.musicStop === 'function') {
       try { Native.musicStop(); } catch (error) { }
@@ -5417,6 +5423,84 @@
       }
       if (result && result.ok === false) musicNotifKey = '';
     }).catch(function () { musicNotifKey = ''; });
+  }
+
+  var musicCast = { active: false, deviceId: '', deviceName: '', entryId: '' };
+  var musicCastSerial = 0;
+
+  function musicCastReset() {
+    musicCast.active = false;
+    musicCast.deviceId = '';
+    musicCast.deviceName = '';
+    musicCast.entryId = '';
+    musicNotifKey = '';
+  }
+
+  // 停止投放：通知和界面先把状态收回来，原生关掉投放服务；需要的话再从本机接着放
+  function musicCastStop(resumeLocal) {
+    return new Promise(function (resolve) {
+      if (!musicCast.active) { resolve(false); return; }
+      musicCastSerial += 1;
+      musicCastReset();
+      musicUpdate();
+      nativeAsync('castStop', [], null, 9000).catch(function () { }).then(function () {
+        if (resumeLocal) {
+          var entry = musicCurrent();
+          var status = musicStatus();
+          if (entry && status && status.trackId === entry.id && status.prepared) {
+            try { if (Native && typeof Native.musicResume === 'function') Native.musicResume(); } catch (error) { }
+            musicState.playing = true;
+            musicState.completed = false;
+          }
+        }
+        musicUpdate();
+        musicSyncNotification(true);
+        resolve(true);
+      });
+    });
+  }
+
+  function musicCastStart(device, resumeOnFail) {
+    var entry = musicCurrent();
+    if (!entry) return Promise.resolve({ ok: false, message: '还没有可投放的歌曲' });
+    var source = musicSource(entry);
+    if (!source) return Promise.resolve({ ok: false, message: '当前歌曲没有可投放的音频地址' });
+    var status = musicStatus();
+    var wasPlaying = !!(musicState.playing || (status && status.trackId === entry.id && status.playing));
+    if (wasPlaying) {
+      try { if (Native && typeof Native.musicPause === 'function') Native.musicPause(); } catch (error) { }
+    }
+    musicState.playing = false;
+    musicUpdate();
+    musicSyncNotification(true);
+    var serial = ++musicCastSerial;
+    return nativeAsync('castStart', [device.id, source, entry.title || '', entry.artist || '', entry.cover || ''], null, 24000).then(function (res) {
+      if (serial !== musicCastSerial || !musicCurrent() || musicCurrent().id !== entry.id) {
+        nativeAsync('castStop', [], null, 9000).catch(function () { });
+        return { ok: false, message: '歌曲已切换，投放已取消' };
+      }
+      if (!res || res.ok === false) throw new Error((res && res.message) || '无法连接该设备');
+      musicCast.active = true;
+      musicCast.deviceId = device.id;
+      musicCast.deviceName = (res.device && res.device.name) || device.name || '';
+      musicCast.entryId = entry.id;
+      musicNotifKey = '';
+      musicUpdate();
+      musicSyncNotification(true);
+      return { ok: true };
+    }).catch(function (error) {
+      if (serial === musicCastSerial) {
+        var statusAfter = musicStatus();
+        if ((wasPlaying || resumeOnFail) && statusAfter && statusAfter.trackId === entry.id && statusAfter.prepared) {
+          try { if (Native && typeof Native.musicResume === 'function') Native.musicResume(); } catch (ignore) { }
+          musicState.playing = true;
+          musicState.completed = false;
+          musicUpdate();
+          musicSyncNotification(true);
+        }
+      }
+      return { ok: false, message: (error && error.message) || '无法连接该设备' };
+    });
   }
 
   window.__nativeMediaAction = function (action) {
@@ -5529,6 +5613,8 @@
 
   function musicLoad(entry, owner) {
     if (!entry) return;
+    if (musicCast.active) musicCastStop(false);
+    else musicCastSerial += 1;
     var source = musicSource(entry);
     if (!source) {
       // 地址为空也必须收遮罩、解开 loading，否则界面会卡在「正在加载歌曲」
@@ -5594,6 +5680,9 @@
       openPlaylistPage();
       return;
     }
+    if (musicCast.active) { musicCastStop(true); return; }
+    // 用户按了播放/暂停键：尚未返回的投放请求不再接管当前播放
+    musicCastSerial += 1;
     // 原生其实已经准备好这首歌时，先把界面接回来；这样即使 JS 状态卡在 loading，
     // 播放键也不会误判成「重新加载」，直接把当前这首接着放或暂停。
     var nativeStatus = musicStatus();
@@ -6213,7 +6302,7 @@
       musicMenuItem('pin', musicIsPinned(entry) ? '取消置顶歌曲' : '置顶歌曲', 'pin') +
       musicMenuItem('addto', '添加到播放列表', 'plus') +
       '<div class="mm-sep"></div>' +
-      musicMenuItem('radio', '创建电台', 'radio') +
+      musicMenuItem('cast', '设备投放', 'cast') +
       '<div class="mm-sep"></div>' +
       musicMenuItem('sleep', '定时播放', 'clock', sleep ? (sleep.whole ? '播完这首' : musicSleepRemainText()) : '关闭') +
       musicMenuItem('artist', '前往艺人', 'user', entry.artist || '未填写歌手') +
@@ -6331,7 +6420,7 @@
         else musicPinEntry(entry.id);
       }
       else if (key === 'addto') openAddToSheet(entry.id);
-      else if (key === 'radio') musicCreateRadio(entry);
+      else if (key === 'cast') openCastSheet();
       else if (key === 'sleep') openSleepSheet();
       else if (key === 'artist') {
         if (!entry.artist) { toast('这首歌没有歌手信息'); return; }
@@ -7062,6 +7151,23 @@
   }
 
   function musicSeekTo(ms) {
+    if (musicCast.active) {
+      var wanted = Number(ms) || 0;
+      musicCastStop(false).then(function () {
+        toast('已停止投放，改在本机播放');
+        musicSeekTo(wanted);
+        var entry = musicCurrent();
+        var status = musicStatus();
+        if (entry && status && status.trackId === entry.id && status.prepared && !musicState.playing) {
+          try { if (Native && typeof Native.musicResume === 'function') Native.musicResume(); } catch (error) { }
+          musicState.playing = true;
+          musicState.completed = false;
+          musicUpdate();
+          musicSyncNotification(true);
+        }
+      });
+      return;
+    }
     var target = Math.max(0, Math.round(Number(ms) || 0));
     // 拖动/跳转时原生可能短暂报 playing=false，给律动 2 秒豁免，结束后再续上
     musicPulse.holdUntil = Date.now() + 2000;
@@ -8342,6 +8448,7 @@
         if (!chip) return;
         if (chip.hasAttribute('data-mq')) { openMusicQualitySheet(); return; }
         if (chip.hasAttribute('data-me')) { openMusicEffectSheet(); return; }
+        if (chip.hasAttribute('data-mcast')) { openCastSheet(); return; }
         if (chip.hasAttribute('data-ms')) { openMusicSourceSheet(); }
       });
     }
@@ -8857,7 +8964,8 @@
     var lyricText = entry ? musicLyricLine(entry, position) : '';
     var artistText = entry ? String(entry.artist || '') : '';
     if (refs.artist && refs.artist.textContent !== artistText) refs.artist.textContent = artistText;
-    var tagKey = entry ? musicQualityLabel(entry) + '|' + state.data.settings.soundEffect + '|' + musicSourceLabel(entry) : '';
+    var tagKey = entry ? musicQualityLabel(entry) + '|' + state.data.settings.soundEffect + '|' + musicSourceLabel(entry) +
+      '|' + (musicCast.active ? musicCast.entryId + '|' + musicCast.deviceId + '|' + musicCast.deviceName : '') : '';
     if (refs.tags && tagKey !== musicView.tagKey) {
       musicView.tagKey = tagKey;
       refs.tags.innerHTML = musicTagChips(entry);
@@ -12874,6 +12982,8 @@
 
   async function onlinePlay(item) {
     if (!item) return;
+    if (musicCast.active) musicCastStop(false);
+    else musicCastSerial += 1;
     // 搜索结果里点的这首就是正在放的那首：直接接回当前播放，不要复制一条新记录再重新解析
     var playingStatus = musicStatus();
     if (playingStatus && playingStatus.trackId) {
@@ -12953,6 +13063,8 @@
 
   async function playEntry(entry) {
     if (!entry) return;
+    if (musicCast.active) await musicCastStop(false);
+    else musicCastSerial += 1;
     xlog('play.entry', String(entry.id) + ' ' + (entry.online ? (entry.online.platform + '/' + entry.online.id) : 'local') + ' ' + String(entry.title || ''));
     // 正在放的那一首和点进来的这条其实是同一首歌（搜索里又点了一次、或者保存在别的歌单里）：
     // 直接用正在放的那条，不要再新建/重解析；否则会出现「旧的还在响、新的转圈圈」。
@@ -14642,7 +14754,9 @@
   function openAddToSheet(id) {
     var entry = musicEntry(id);
     if (!entry) return;
-    var rows = musicLists().map(function (list) {
+    var rows = '<button class="music-sheet-row" type="button" data-addto-radio>' +
+        icon('radio') + '<span>创建电台</span></button>' +
+      musicLists().map(function (list) {
       var exists = musicSongs(list.id).some(function (item) { return musicSameSong(item, entry); });
       return '<button class="music-sheet-row" type="button" data-addto-list="' + esc(list.id) + '">' +
         icon('list') + '<span>' + esc(list.name) + '</span><em>' + (exists ? '已添加' : musicSongs(list.id).length + ' 首') + '</em></button>';
@@ -14652,12 +14766,116 @@
       body: '<div class="music-sheet-list">' + rows + '</div>'
     });
     sheet.body.addEventListener('click', function (event) {
+      if (event.target.closest('[data-addto-radio]')) {
+        sheet.close();
+        musicCreateRadio(entry);
+        return;
+      }
       var btn = event.target.closest('[data-addto-list]');
       if (!btn) return;
       var listId = btn.getAttribute('data-addto-list');
       sheet.close();
       musicAddEntryToList(entry, listId);
     });
+  }
+
+  function openCastSheet() {
+    if (!Native || typeof Native.castDiscover !== 'function' ||
+        typeof Native.castStart !== 'function' || typeof Native.castStop !== 'function') {
+      toast('当前环境不支持设备投放');
+      return;
+    }
+    if (!musicCurrent()) { toast('还没有可投放的歌曲'); return; }
+    var state = { loading: true, error: '', devices: [], pendingId: '', closed: false, scanSerial: 0 };
+    var sheet = openSheet({
+      title: '设备投放',
+      body: '<div class="cast-panel"></div>',
+      onClose: function () { state.closed = true; state.scanSerial += 1; }
+    });
+    var panel = sheet.body.querySelector('.cast-panel');
+    function hintHtml(text) { return '<div class="cast-hint">' + esc(text) + '</div>'; }
+    function draw() {
+      if (state.closed || !panel) return;
+      var html = '';
+      if (musicCast.active) {
+        html += '<div class="cast-active">' +
+          '<div class="cast-active-text">' + icon('cast') + '<span>正在投放到 ' + esc(musicCast.deviceName || '设备') + '</span></div>' +
+          '<button class="button small" type="button" data-cast-stop' + (state.pendingId ? ' disabled' : '') + '>' +
+            (state.pendingId === 'stop' ? '正在停止…' : '停止投放') + '</button>' +
+        '</div>';
+      }
+      if (state.loading) {
+        html += '<div class="cast-state">正在查找附近设备…</div>';
+      } else if (state.error) {
+        html += '<div class="cast-state">' + esc(state.error) + '</div>' +
+          '<button class="button small cast-retry" type="button" data-cast-retry' + (state.pendingId ? ' disabled' : '') + '>重新查找</button>';
+      } else {
+        var others = state.devices.filter(function (device) {
+          return !(musicCast.active && device.id === musicCast.deviceId);
+        });
+        if (others.length) {
+          html += '<div class="music-sheet-list">' + others.map(function (device) {
+            var pending = state.pendingId === device.id;
+            var sub = pending ? '正在连接…' : ([device.manufacturer, device.model].filter(Boolean).join(' · ') || 'DLNA');
+            return '<button class="music-sheet-row" type="button" data-cast-device="' + esc(device.id) + '"' +
+                (state.pendingId ? ' disabled' : '') + '>' +
+              icon('cast') + '<span>' + esc(device.name || '未命名设备') + '</span><em>' + esc(sub) + '</em></button>';
+          }).join('') + '</div>' + hintHtml('请确认手机和设备连接到同一 Wi-Fi');
+        } else if (musicCast.active) {
+          html += hintHtml('没有找到其他设备');
+        } else {
+          html += '<div class="cast-state">没有找到可投放的设备</div>' +
+            hintHtml('请确认手机和设备连接到同一 Wi-Fi');
+        }
+      }
+      panel.innerHTML = html;
+      if (sheet && typeof sheet.fit === 'function') sheet.fit();
+    }
+    function scan() {
+      if (state.closed) return;
+      var serial = ++state.scanSerial;
+      state.loading = true;
+      state.error = '';
+      draw();
+      nativeAsync('castDiscover', [], null, 24000).then(function (res) {
+        if (state.closed || serial !== state.scanSerial) return;
+        state.loading = false;
+        if (!res || res.ok === false) state.error = (res && res.message) || '查找设备失败';
+        else { state.devices = res.devices || []; state.error = ''; }
+        draw();
+      }).catch(function () {
+        if (state.closed || serial !== state.scanSerial) return;
+        state.loading = false;
+        state.error = '查找设备失败，请检查 Wi-Fi 后重试';
+        draw();
+      });
+    }
+    sheet.body.addEventListener('click', function (event) {
+      if (state.closed || state.pendingId) return;
+      if (event.target.closest('[data-cast-stop]')) {
+        state.pendingId = 'stop';
+        draw();
+        musicCastStop(false).then(function () { state.pendingId = ''; draw(); scan(); });
+        return;
+      }
+      if (event.target.closest('[data-cast-retry]')) { scan(); return; }
+      var btn = event.target.closest('[data-cast-device]');
+      if (!btn) return;
+      var id = btn.getAttribute('data-cast-device');
+      var device = state.devices.filter(function (item) { return item.id === id; })[0];
+      if (!device) return;
+      var wasCasting = musicCast.active;
+      state.pendingId = id;
+      draw();
+      var stopPromise = wasCasting ? musicCastStop(false) : Promise.resolve();
+      stopPromise.then(function () { return musicCastStart(device, wasCasting); }).then(function (res) {
+        state.pendingId = '';
+        if (!res || !res.ok) state.error = (res && res.message) || '无法连接该设备';
+        draw();
+      });
+    });
+    draw();
+    scan();
   }
 
   var MUSIC_PACK_FORMAT = 'xingshi.music.pack';
@@ -23623,7 +23841,3 @@
     bbhjEnter();
   }
 })();
-
-
-
-
