@@ -2,7 +2,7 @@
   'use strict';
 
   const APP_VERSION = "1.4.5";
-  var APP_VERSION_CODE = 386;
+  var APP_VERSION_CODE = 387;
   var REMOTE_BASE = 'https://gitee.com/dingyiyun/Star-Pick/raw/master';
   var REPO_PAGE = 'https://gitee.com/dingyiyun/Star-Pick';
   var API_BASE = 'https://api.videoparse.cn';
@@ -66,7 +66,7 @@
     {
       version: '1.4.5',
       notes: [
-        '保存页保存内容列表新增排版切换，可在「传统」与「质感」两种排版间切换；质感排版采用暗黑点阵背景、液态玻璃浮卡、WebGL 三维玻璃文件夹与胶囊按钮。'
+        '保存页保存内容列表新增排版切换，可在「传统」与「质感」两种排版间切换；质感排版采用暗黑点阵背景、液态玻璃浮卡与可点击切换的层叠档案袋，每项展示真实保存内容。'
       ]
     },
     {
@@ -16226,7 +16226,6 @@
     tabPageCache[tab] = entry;
     if (tab === 'saves') {
       saveSelectReset();
-      disposeSavesGlass();
       document.body.classList.remove('saves-glass-on');
     }
   }
@@ -16578,7 +16577,7 @@
     var category = state.data.settings.savesCategory || 'all';
     var layout = saveLayoutOf();
     var glass = layout === 'glass';
-    var wrap = list.parentNode && list.parentNode.classList.contains('saves-page') ? list.parentNode : $('#savesGlassStage', entry.page) && $('#savesGlassStage', entry.page).parentNode;
+    var wrap = list.parentNode;
     entry.page.classList.toggle('is-saves-glass', glass);
     document.body.classList.toggle('saves-glass-on', glass);
     if (wrap) wrap.classList.toggle('is-glass', glass);
@@ -16601,10 +16600,22 @@
       var emptyBar = $('#savesSelectBar', entry.page);
       if (emptyBar) emptyBar.hidden = true;
       list.innerHTML = emptyState(category === 'all' ? '暂无保存内容' : '当前分类暂无内容', 'save');
-      syncSavesGlass(entry, 0);
       return;
     }
-    list.innerHTML = saves.map(function (item, index) { return saveItemHtml(item, saveSelect.active, index); }).join('');
+    var activeId = entry.glassActiveId;
+    if (glass && !saveSelect.active) {
+      if (!saves.some(function (save) { return save.id === activeId; })) activeId = saves[0].id;
+      entry.glassActiveId = activeId;
+      list.innerHTML = savesDeckHtml(saves, activeId);
+      var deckTabs = $('#savesDeck .saves-deck-tabs', list);
+      var activeTab = deckTabs && deckTabs.querySelector('.deck-tab.is-active');
+      if (deckTabs && activeTab) {
+        var targetLeft = activeTab.offsetLeft - (deckTabs.clientWidth - activeTab.offsetWidth) / 2;
+        deckTabs.scrollLeft = Math.max(0, targetLeft);
+      }
+    } else {
+      list.innerHTML = saves.map(function (item, index) { return saveItemHtml(item, saveSelect.active, index); }).join('');
+    }
     var bar = $('#savesSelectBar', entry.page);
     if (bar) {
       bar.hidden = !saveSelect.active;
@@ -16618,19 +16629,44 @@
         node.classList.toggle('is-selected', !!saveSelect.ids[node.getAttribute('data-save-id')]);
       });
     }
-    if (glass && wrap) {
-      var animKey = layout + '|' + category + '|' + saves.map(function (save) { return save.id; }).join(',');
-      var animate = entry.glassAnimKey !== animKey;
-      entry.glassAnimKey = animKey;
-      wrap.classList.remove('is-entering');
-      if (animate) {
-        void wrap.offsetWidth;
-        wrap.classList.add('is-entering');
-      }
-    } else if (wrap) {
-      wrap.classList.remove('is-entering');
+  }
+
+  function savesDeckHtml(saves, activeId) {
+    var index = 0;
+    for (var i = 0; i < saves.length; i += 1) {
+      if (saves[i].id === activeId) { index = i; break; }
     }
-    syncSavesGlass(entry, saves.length);
+    var active = saves[index];
+    var tabs = saves.map(function (save, i) {
+      return '<button class="deck-tab' + (i === index ? ' is-active' : '') + '" type="button" role="tab" aria-selected="' + (i === index ? 'true' : 'false') + '" data-deck-id="' + esc(save.id) + '">' + esc(save.title || save.name || '未命名作品') + '</button>';
+    }).join('');
+    var ghosts = '';
+    if (saves.length > 1) {
+      var prev = saves[(index + saves.length - 1) % saves.length];
+      var next = saves[(index + 1) % saves.length];
+      ghosts = '<button class="deck-ghost deck-ghost-2" type="button" tabindex="-1" aria-hidden="true" data-deck-id="' + esc(prev.id) + '"></button>' +
+        '<button class="deck-ghost deck-ghost-1" type="button" tabindex="-1" aria-hidden="true" data-deck-id="' + esc(next.id) + '"></button>';
+    }
+    var placeholderIcon = active.kind === 'music' ? 'music' : (active.kind === 'image' || active.kind === 'cover' ? 'image' : 'video');
+    var thumb = active.thumb && /^data:image\//.test(active.thumb)
+      ? '<img class="deck-thumb" src="' + esc(active.thumb) + '" alt="">'
+      : '<div class="deck-thumb placeholder">' + icon(placeholderIcon, 'icon-18') + '</div>';
+    var meta = saveCategoryName(saveCategoryOf(active)) + (active.savedAt ? ' · ' + fmtDay(active.savedAt) : '');
+    return '<div class="saves-deck" id="savesDeck">' +
+      '<div class="saves-deck-tabs" role="tablist">' + tabs + '</div>' +
+      '<div class="saves-deck-stack">' + ghosts +
+      '<article class="deck-card" data-save-id="' + esc(active.id) + '">' +
+      '<div class="deck-head"><div class="deck-heading">' +
+      '<p class="deck-title">' + esc(active.title || active.name || '未命名作品') + '</p>' +
+      '<p class="deck-meta">' + esc(meta) + '</p></div>' +
+      '<button class="deck-delete" type="button" data-del="' + esc(active.id) + '" aria-label="删除记录">' + icon('trash', 'icon-16') + '</button></div>' +
+      '<div class="deck-preview">' + thumb + '</div>' +
+      '<p class="deck-path">' + esc(active.path || active.name || '') + '</p>' +
+      '<div class="deck-actions">' +
+      (active.kind === 'music' ? '<button class="deck-action" type="button" data-import="' + esc(active.id) + '">' + icon('music', 'icon-14') + '导入播放列表</button>' : '') +
+      '<button class="deck-action" type="button" data-open="' + esc(active.id) + '">' + icon('eye', 'icon-14') + '打开</button>' +
+      '<button class="deck-action" type="button" data-dir="' + esc(active.id) + '">' + icon('folder', 'icon-14') + '查看目录</button>' +
+      '</div></article></div></div>';
   }
 
   function openSavesPage() {
@@ -16642,7 +16678,6 @@
       '<button class="text-button" type="button" id="savesDirBtn">查看目录' + icon('chevron', 'icon-14') + '</button>' +
       '<button class="text-button" type="button" id="savesLayoutBtn">排版' + icon('chevron', 'icon-14') + '</button>' +
       '</div></div>' +
-      '<div class="saves-glass-stage" id="savesGlassStage" hidden><canvas id="savesGlassCanvas" aria-hidden="true"></canvas></div>' +
       '<div class="save-list" id="savesPageList"></div>' +
       '<div class="saves-select-bar" id="savesSelectBar" hidden>' +
       '<button class="text-button" type="button" id="savesSelectExit">退出</button>' +
@@ -16657,7 +16692,7 @@
     });
     state.savesView = entry;
     saveSelectReset();
-    entry.onClose = function () { saveSelectReset(); disposeSavesGlass(); document.body.classList.remove('saves-glass-on'); if (state.savesView === entry) state.savesView = null; };
+    entry.onClose = function () { saveSelectReset(); document.body.classList.remove('saves-glass-on'); if (state.savesView === entry) state.savesView = null; };
     renderSavesPage(entry);
     var categoryButton = $('#savesCategoryBtn', wrap);
     if (categoryButton) {
@@ -16756,6 +16791,15 @@
         }
         if (event.target.closest('button')) return;
       }
+      var deckTarget = event.target.closest('[data-deck-id]');
+      if (deckTarget) {
+        var targetId = deckTarget.getAttribute('data-deck-id');
+        if (targetId && targetId !== entry.glassActiveId) {
+          entry.glassActiveId = targetId;
+          renderSavesPage(entry);
+        }
+        return;
+      }
       var del = event.target.closest('[data-del]');
       if (del) {
         deleteSave(del.getAttribute('data-del'));
@@ -16776,534 +16820,6 @@
       if (event.target.closest('[data-dir]') && !Native.openDirectory()) toast('未找到保存目录');
     });
     return entry;
-  }
-
-  // ---------------- saves page glass layout (WebGL) ----------------
-
-  var savesGlass = null;
-
-  function disposeSavesGlass() {
-    if (!savesGlass) return;
-    var heap = savesGlass;
-    savesGlass = null;
-    try { heap.dispose(); } catch (error) { }
-  }
-
-  function syncSavesGlass(entry, count) {
-    var page = entry && entry.page;
-    if (!page) return;
-    var stage = $('#savesGlassStage', page);
-    var canvas = $('#savesGlassCanvas', page);
-    if (saveLayoutOf() !== 'glass' || !stage || !canvas) {
-      disposeSavesGlass();
-      if (stage) stage.hidden = true;
-      return;
-    }
-    var folders = Math.min(5, Math.max(0, Number(count) || 0));
-    stage.hidden = folders === 0;
-    if (!folders) {
-      disposeSavesGlass();
-      return;
-    }
-    if (!savesGlass || savesGlass.canvas !== canvas) {
-      disposeSavesGlass();
-      savesGlass = createSavesGlass(canvas, stage, folders);
-    }
-    savesGlass.count = folders;
-    savesGlass.start();
-  }
-
-  function glassMat4Perspective(fovy, aspect, near, far) {
-    var f = 1 / Math.tan(fovy / 2);
-    var nf = 1 / (near - far);
-    return [
-      f / aspect, 0, 0, 0,
-      0, f, 0, 0,
-      0, 0, (far + near) * nf, -1,
-      0, 0, 2 * far * near * nf, 0
-    ];
-  }
-
-  function glassMat4LookAt(eye, center, up) {
-    var zx = eye[0] - center[0], zy = eye[1] - center[1], zz = eye[2] - center[2];
-    var zl = Math.hypot(zx, zy, zz) || 1;
-    zx /= zl; zy /= zl; zz /= zl;
-    var xx = up[1] * zz - up[2] * zy, xy = up[2] * zx - up[0] * zz, xz = up[0] * zy - up[1] * zx;
-    var xl = Math.hypot(xx, xy, xz) || 1;
-    xx /= xl; xy /= xl; xz /= xl;
-    var yx = zy * xz - zz * xy, yy = zz * xx - zx * xz, yz = zx * xy - zy * xx;
-    return [
-      xx, yx, zx, 0,
-      xy, yy, zy, 0,
-      xz, yz, zz, 0,
-      -(xx * eye[0] + xy * eye[1] + xz * eye[2]),
-      -(yx * eye[0] + yy * eye[1] + yz * eye[2]),
-      -(zx * eye[0] + zy * eye[1] + zz * eye[2]),
-      1
-    ];
-  }
-
-  function glassFolderGeometry() {
-    var kx = 0.30, ky = 0.10, thickness = 0.055;
-    var body = { cx: 0, cy: -0.06, w: 0.78, h: 0.56, exp: 4.5, seg: 72 };
-    var tab = { cx: -0.42, cy: 0.60, w: 0.34, h: 0.13, exp: 2.6, seg: 48 };
-
-    function bendZ(x, y) { return -kx * x * x - ky * y * y; }
-
-    function boundaryPoint(shape, angle) {
-      var c = Math.cos(angle), s = Math.sin(angle), p = 2 / shape.exp;
-      return [
-        shape.cx + shape.w * (c < 0 ? -1 : 1) * Math.pow(Math.abs(c), p),
-        shape.cy + shape.h * (s < 0 ? -1 : 1) * Math.pow(Math.abs(s), p)
-      ];
-    }
-
-    function pushVertex(part, x, y, zOff, radial, back) {
-      var nx = 2 * kx * x, ny = 2 * ky * y;
-      var nl = Math.sqrt(nx * nx + ny * ny + 1);
-      nx /= nl; ny /= nl;
-      var nz = 1 / nl;
-      if (back) { nx = -nx; ny = -ny; nz = -nz; }
-      part.v.push(x, y, bendZ(x, y) + zOff, nx, ny, nz, radial);
-    }
-
-    function sheetPart(shape, zOff, back) {
-      var part = { v: [], i: [] };
-      var rings = [0, 0.32, 0.60, 0.82, 1];
-      var seg = shape.seg;
-      var starts = [];
-      for (var r = 0; r < rings.length; r++) {
-        starts.push(part.v.length / 7);
-        if (r === 0) {
-          pushVertex(part, shape.cx, shape.cy, zOff, 0, back);
-          continue;
-        }
-        for (var t = 0; t < seg; t++) {
-          var pt = boundaryPoint(shape, Math.PI * 2 * t / seg);
-          var x = shape.cx + rings[r] * (pt[0] - shape.cx);
-          var y = shape.cy + rings[r] * (pt[1] - shape.cy);
-          pushVertex(part, x, y, zOff, rings[r], back);
-        }
-      }
-      var center = starts[0];
-      for (var t1 = 0; t1 < seg; t1++) {
-        part.i.push(center, starts[1] + t1, starts[1] + (t1 + 1) % seg);
-      }
-      for (var r1 = 1; r1 < rings.length - 1; r1++) {
-        for (var t2 = 0; t2 < seg; t2++) {
-          var a = starts[r1] + t2, b = starts[r1] + (t2 + 1) % seg;
-          var c = starts[r1 + 1] + t2, d = starts[r1 + 1] + (t2 + 1) % seg;
-          part.i.push(a, c, b, b, c, d);
-        }
-      }
-      return part;
-    }
-
-    function rimPart(shape, zOff) {
-      var part = { v: [], i: [] };
-      var seg = shape.seg;
-      for (var t = 0; t <= seg; t++) {
-        var pt = boundaryPoint(shape, Math.PI * 2 * (t % seg) / seg);
-        var x = pt[0], y = pt[1];
-        var z = bendZ(x, y) + zOff;
-        var rx = x - shape.cx, ry = y - shape.cy;
-        var rl = Math.hypot(rx, ry) || 1;
-        part.v.push(x, y, z, rx / rl, ry / rl, 0, 1);
-        part.v.push(x, y, z - thickness, rx / rl, ry / rl, 0, 1);
-      }
-      for (var t2 = 0; t2 < seg; t2++) {
-        var a = t2 * 2, b = a + 1, c = a + 2, d = a + 3;
-        part.i.push(a, b, c, c, b, d);
-      }
-      return part;
-    }
-
-    var parts = [
-      sheetPart(body, -thickness, true),
-      sheetPart(tab, -thickness, true),
-      rimPart(body, 0),
-      rimPart(tab, 0),
-      sheetPart(body, 0, false),
-      sheetPart(tab, 0, false)
-    ];
-    var verts = [];
-    var indices = [];
-    var base = 0;
-    parts.forEach(function (part) {
-      var k;
-      for (k = 0; k < part.v.length; k++) verts.push(part.v[k]);
-      for (k = 0; k < part.i.length; k++) indices.push(part.i[k] + base);
-      base += part.v.length / 7;
-    });
-    return {
-      verts: new Float32Array(verts),
-      indices: new Uint16Array(indices),
-      indexCount: indices.length
-    };
-  }
-
-  function createSavesGlass(canvas, stage, initialCount) {
-    var gl = null;
-    try {
-      var attrs = { alpha: true, antialias: true, depth: false, stencil: false, premultipliedAlpha: true };
-      gl = canvas.getContext('webgl', attrs) || canvas.getContext('experimental-webgl', attrs);
-    } catch (error) { gl = null; }
-
-    function makeFallback() {
-      stage.classList.add('is-fallback');
-      var released = false;
-      return {
-        canvas: canvas,
-        stage: stage,
-        count: initialCount,
-        fallback: true,
-        start: function () { },
-        dispose: function () {
-          if (released) return;
-          released = true;
-          stage.classList.remove('is-fallback');
-          stage.hidden = true;
-        }
-      };
-    }
-    if (!gl) return makeFallback();
-
-    var vertexSource = [
-      'attribute vec3 aPos;',
-      'attribute vec3 aNormal;',
-      'attribute float aRadial;',
-      'uniform mat4 uProj;',
-      'uniform mat4 uView;',
-      'uniform float uTheta;',
-      'uniform float uRadius;',
-      'uniform float uBob;',
-      'uniform float uScale;',
-      'varying vec3 vWorldPos;',
-      'varying vec3 vWorldNormal;',
-      'varying float vRadial;',
-      'void main() {',
-      '  vec3 p = aPos * uScale;',
-      '  vec3 n = aNormal;',
-      '  float s = sin(uTheta);',
-      '  float c = cos(uTheta);',
-      '  vec3 rp = vec3(p.x * c + p.z * s, p.y, -p.x * s + p.z * c);',
-      '  vec3 rn = vec3(n.x * c + n.z * s, n.y, -n.x * s + n.z * c);',
-      '  vec3 world = vec3(uRadius * s, uBob, -uRadius + uRadius * c) + rp;',
-      '  vWorldPos = world;',
-      '  vWorldNormal = rn;',
-      '  vRadial = aRadial;',
-      '  gl_Position = uProj * uView * vec4(world, 1.0);',
-      '}'
-    ].join('\n');
-
-    var fragmentSource = [
-      'precision mediump float;',
-      'varying vec3 vWorldPos;',
-      'varying vec3 vWorldNormal;',
-      'varying float vRadial;',
-      'uniform vec3 uCamPos;',
-      'uniform vec3 uTint;',
-      'uniform float uOpacity;',
-      'uniform float uTime;',
-      'vec3 glassEnv(vec2 p) {',
-      '  vec3 col = mix(vec3(0.012, 0.016, 0.024), vec3(0.045, 0.062, 0.088), smoothstep(-0.8, 0.9, p.y));',
-      '  float band = exp(-pow((p.y - 0.30 + 0.10 * sin(p.x * 2.6 + uTime * 0.25)) * 2.0, 2.0));',
-      '  col += vec3(0.16, 0.27, 0.36) * band * 0.75;',
-      '  float streak = exp(-pow((p.x * 0.55 + p.y * 0.35 - 0.12) * 4.2, 2.0));',
-      '  col += vec3(0.42, 0.56, 0.66) * streak * 0.28;',
-      '  vec2 g = fract(p * 26.0) - 0.5;',
-      '  col += vec3(0.045, 0.065, 0.085) * smoothstep(0.40, 0.5, 1.0 - length(g) * 1.7);',
-      '  return col;',
-      '}',
-      'void main() {',
-      '  vec3 N = normalize(vWorldNormal);',
-      '  if (!gl_FrontFacing) N = -N;',
-      '  vec3 V = normalize(uCamPos - vWorldPos);',
-      '  float ndv = clamp(dot(N, V), 0.0, 1.0);',
-      '  float fresnel = pow(1.0 - ndv, 3.0);',
-      '  vec3 R = refract(-V, N, 0.68);',
-      '  vec2 uv = vRadial * vec2(0.72, 0.52) + R.xy * 0.72 + vec2(R.z * 0.28, 0.0);',
-      '  float ca = 0.01;',
-      '  vec3 refr = vec3(',
-      '    glassEnv(uv + R.xy * ca).r,',
-      '    glassEnv(uv).g,',
-      '    glassEnv(uv - R.xy * ca).b',
-      '  );',
-      '  vec3 body = mix(refr, uTint, 0.36);',
-      '  float rim = smoothstep(0.78, 0.98, vRadial);',
-      '  vec3 L = normalize(vec3(0.35, 0.85, 0.7));',
-      '  vec3 H = normalize(V + L);',
-      '  float spec = pow(max(dot(N, H), 0.0), 80.0);',
-      '  float sheen = pow(max(dot(N, H), 0.0), 10.0) * 0.22;',
-      '  vec3 col = body * (0.58 + 0.42 * ndv);',
-      '  col += uTint * rim * 0.5;',
-      '  col += vec3(0.86, 0.94, 1.0) * (spec * 0.85 + sheen);',
-      '  col += vec3(0.72, 0.88, 1.0) * fresnel * 0.32;',
-      '  float alpha = mix(0.26, 0.82, clamp(rim * 0.75 + fresnel * 0.7, 0.0, 1.0));',
-      '  alpha = clamp(alpha + spec * 0.5, 0.0, 1.0) * uOpacity;',
-      '  float dist = length(uCamPos - vWorldPos);',
-      '  float fog = smoothstep(2.6, 6.2, dist);',
-      '  alpha *= 1.0 - fog * 0.5;',
-      '  col = mix(col, vec3(0.02, 0.025, 0.032), fog * 0.45);',
-      '  gl_FragColor = vec4(col * alpha, alpha);',
-      '}'
-    ].join('\n');
-
-    var program = null, vbo = null, ibo = null, indexCount = 0;
-    var aPos = -1, aNormal = -1, aRadial = -1;
-    var uProj = null, uView = null, uTheta = null, uRadius = null, uBob = null, uScale = null;
-    var uCamPos = null, uTint = null, uOpacity = null, uTime = null;
-
-    function compile(type, source) {
-      var shader = gl.createShader(type);
-      gl.shaderSource(shader, source);
-      gl.compileShader(shader);
-      if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-        var log = gl.getShaderInfoLog(shader);
-        gl.deleteShader(shader);
-        throw new Error('saves glass shader: ' + log);
-      }
-      return shader;
-    }
-
-    try {
-      var vs = compile(gl.VERTEX_SHADER, vertexSource);
-      var fs = compile(gl.FRAGMENT_SHADER, fragmentSource);
-      program = gl.createProgram();
-      gl.attachShader(program, vs);
-      gl.attachShader(program, fs);
-      gl.linkProgram(program);
-      gl.deleteShader(vs);
-      gl.deleteShader(fs);
-      if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-        throw new Error('saves glass link: ' + gl.getProgramInfoLog(program));
-      }
-      gl.useProgram(program);
-      aPos = gl.getAttribLocation(program, 'aPos');
-      aNormal = gl.getAttribLocation(program, 'aNormal');
-      aRadial = gl.getAttribLocation(program, 'aRadial');
-      uProj = gl.getUniformLocation(program, 'uProj');
-      uView = gl.getUniformLocation(program, 'uView');
-      uTheta = gl.getUniformLocation(program, 'uTheta');
-      uRadius = gl.getUniformLocation(program, 'uRadius');
-      uBob = gl.getUniformLocation(program, 'uBob');
-      uScale = gl.getUniformLocation(program, 'uScale');
-      uCamPos = gl.getUniformLocation(program, 'uCamPos');
-      uTint = gl.getUniformLocation(program, 'uTint');
-      uOpacity = gl.getUniformLocation(program, 'uOpacity');
-      uTime = gl.getUniformLocation(program, 'uTime');
-
-      var geo = glassFolderGeometry();
-      indexCount = geo.indexCount;
-      vbo = gl.createBuffer();
-      gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
-      gl.bufferData(gl.ARRAY_BUFFER, geo.verts, gl.STATIC_DRAW);
-      ibo = gl.createBuffer();
-      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
-      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, geo.indices, gl.STATIC_DRAW);
-      var stride = 7 * 4;
-      gl.enableVertexAttribArray(aPos);
-      gl.vertexAttribPointer(aPos, 3, gl.FLOAT, false, stride, 0);
-      gl.enableVertexAttribArray(aNormal);
-      gl.vertexAttribPointer(aNormal, 3, gl.FLOAT, false, stride, 3 * 4);
-      gl.enableVertexAttribArray(aRadial);
-      gl.vertexAttribPointer(aRadial, 1, gl.FLOAT, false, stride, 6 * 4);
-      gl.disable(gl.DEPTH_TEST);
-      gl.disable(gl.CULL_FACE);
-      gl.enable(gl.BLEND);
-      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-      gl.clearColor(0, 0, 0, 0);
-    } catch (error) {
-      try {
-        if (vbo) gl.deleteBuffer(vbo);
-        if (ibo) gl.deleteBuffer(ibo);
-        if (program) gl.deleteProgram(program);
-      } catch (ignore) { }
-      return makeFallback();
-    }
-
-    var eye = [0, 0.72, 3.6];
-    var count = initialCount;
-    var rot = 0;
-    var rotVel = 0;
-    var running = false;
-    var rafId = 0;
-    var disposed = false;
-    var lastTime = 0;
-    var reducedMotion = false;
-    try {
-      reducedMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-    } catch (error) { reducedMotion = false; }
-
-    var dragging = false;
-    var dragId = -1;
-    var dragStartX = 0;
-    var dragStartRot = 0;
-    var lastMoveTime = 0;
-
-    function resize() {
-      if (disposed) return;
-      var rect = canvas.getBoundingClientRect();
-      if (!rect.width || !rect.height) return;
-      var dpr = Math.min(window.devicePixelRatio || 1, 2);
-      var w = Math.max(1, Math.round(rect.width * dpr));
-      var h = Math.max(1, Math.round(rect.height * dpr));
-      if (canvas.width !== w || canvas.height !== h) {
-        canvas.width = w;
-        canvas.height = h;
-      }
-      gl.viewport(0, 0, w, h);
-    }
-
-    function draw(time) {
-      if (disposed || !gl || !program) return;
-      gl.clear(gl.COLOR_BUFFER_BIT);
-      gl.useProgram(program);
-      var aspect = (canvas.width || 1) / (canvas.height || 1);
-      gl.uniformMatrix4fv(uProj, false, new Float32Array(glassMat4Perspective(0.62, aspect, 0.1, 30)));
-      gl.uniformMatrix4fv(uView, false, new Float32Array(glassMat4LookAt(eye, [0, -0.12, -0.2], [0, 1, 0])));
-      gl.uniform3f(uCamPos, eye[0], eye[1], eye[2]);
-      gl.uniform1f(uTime, time);
-      gl.uniform1f(uRadius, 2.0);
-      gl.uniform1f(uScale, 0.92);
-      var spacing = 0.28;
-      var n = Math.max(1, count);
-      var order = [];
-      for (var i = 0; i < n; i++) order.push(i);
-      order.sort(function (a, b) {
-        return Math.abs(b - (n - 1) / 2) - Math.abs(a - (n - 1) / 2);
-      });
-      for (var k = 0; k < order.length; k++) {
-        var idx = order[k];
-        var theta = (idx - (n - 1) / 2) * spacing + rot;
-        var bob = reducedMotion ? 0 : Math.sin(time * 0.9 + idx * 0.7) * 0.022;
-        gl.uniform1f(uTheta, theta);
-        gl.uniform1f(uBob, bob);
-        gl.uniform3f(uTint,
-          0.72 + 0.08 * Math.cos(idx * 1.7),
-          0.84 + 0.06 * Math.sin(idx * 1.3),
-          0.95);
-        gl.uniform1f(uOpacity, idx === (n - 1) / 2 ? 1.0 : 0.9);
-        gl.drawElements(gl.TRIANGLES, indexCount, gl.UNSIGNED_SHORT, 0);
-      }
-    }
-
-    function frame(now) {
-      rafId = 0;
-      if (disposed || !running) return;
-      if (!canvas.isConnected) { running = false; lastTime = 0; return; }
-      if (!lastTime) lastTime = now;
-      var dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
-      lastTime = now;
-      if (!dragging) {
-        rotVel += (-55 * rot - 10 * rotVel) * dt;
-        rot += rotVel * dt;
-        if (Math.abs(rot) < 0.0004 && Math.abs(rotVel) < 0.002) { rot = 0; rotVel = 0; }
-      }
-      draw(now / 1000);
-      rafId = window.requestAnimationFrame(frame);
-    }
-
-    function start() {
-      if (disposed) return;
-      resize();
-      if (reducedMotion) { draw(0); return; }
-      if (running) return;
-      if (!canvas.isConnected) return;
-      running = true;
-      lastTime = 0;
-      rafId = window.requestAnimationFrame(frame);
-    }
-
-    function stop() {
-      running = false;
-      lastTime = 0;
-      if (rafId) { window.cancelAnimationFrame(rafId); rafId = 0; }
-    }
-
-    function onDown(event) {
-      if (disposed) return;
-      if (event.pointerType === 'mouse' && event.button !== 0) return;
-      dragging = true;
-      dragId = event.pointerId;
-      dragStartX = event.clientX;
-      dragStartRot = rot;
-      rotVel = 0;
-      lastMoveTime = performance.now();
-      try { canvas.setPointerCapture(event.pointerId); } catch (error) { }
-    }
-
-    function onMove(event) {
-      if (!dragging || event.pointerId !== dragId) return;
-      var now = performance.now();
-      var dt = Math.max(1, now - lastMoveTime);
-      var prev = rot;
-      rot = Math.max(-0.6, Math.min(0.6, dragStartRot + (event.clientX - dragStartX) * 0.0038));
-      rotVel = Math.max(-3.5, Math.min(3.5, (rot - prev) / (dt / 1000)));
-      lastMoveTime = now;
-      if (reducedMotion) draw(now / 1000);
-    }
-
-    function onUp(event) {
-      if (!dragging || event.pointerId !== dragId) return;
-      dragging = false;
-      dragId = -1;
-      try { canvas.releasePointerCapture(event.pointerId); } catch (error) { }
-    }
-
-    function onVisibility() {
-      if (disposed) return;
-      if (document.hidden) stop();
-      else if (canvas.isConnected) start();
-    }
-
-    function onWindowResize() {
-      resize();
-      if (!running) draw(performance.now() / 1000);
-    }
-
-    var resizeObs = null;
-    if (typeof ResizeObserver === 'function') {
-      resizeObs = new ResizeObserver(function () {
-        resize();
-        if (!running || reducedMotion) draw(performance.now() / 1000);
-      });
-      resizeObs.observe(canvas);
-    }
-
-    canvas.addEventListener('pointerdown', onDown);
-    canvas.addEventListener('pointermove', onMove);
-    canvas.addEventListener('pointerup', onUp);
-    canvas.addEventListener('pointercancel', onUp);
-    canvas.addEventListener('lostpointercapture', onUp);
-    document.addEventListener('visibilitychange', onVisibility);
-    window.addEventListener('resize', onWindowResize);
-
-    return {
-      canvas: canvas,
-      stage: stage,
-      count: count,
-      start: start,
-      dispose: function () {
-        if (disposed) return;
-        disposed = true;
-        stop();
-        document.removeEventListener('visibilitychange', onVisibility);
-        window.removeEventListener('resize', onWindowResize);
-        canvas.removeEventListener('pointerdown', onDown);
-        canvas.removeEventListener('pointermove', onMove);
-        canvas.removeEventListener('pointerup', onUp);
-        canvas.removeEventListener('pointercancel', onUp);
-        canvas.removeEventListener('lostpointercapture', onUp);
-        if (resizeObs) { try { resizeObs.disconnect(); } catch (error) { } resizeObs = null; }
-        try {
-          if (vbo) gl.deleteBuffer(vbo);
-          if (ibo) gl.deleteBuffer(ibo);
-          if (program) gl.deleteProgram(program);
-        } catch (error) { }
-        vbo = null; ibo = null; program = null;
-      }
-    };
   }
 
   // ---------------- popular material ----------------

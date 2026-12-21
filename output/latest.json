@@ -1,10 +1,10 @@
 {
   "version": "1.4.5",
-  "versionCode": 386,
+  "versionCode": 387,
   "publishedAt": "2026-12-21",
   "force": 0,
-  "content": "保存页保存内容列表新增排版切换，可在「传统」与「质感」两种排版间切换；质感排版采用暗黑点阵背景、液态玻璃浮卡、WebGL 三维玻璃文件夹与胶囊按钮。",
+  "content": "保存页保存内容列表新增排版切换，可在「传统」与「质感」两种排版间切换；质感排版采用暗黑点阵背景、液态玻璃浮卡与可点击切换的层叠档案袋，每项展示真实保存内容。",
   "url": "https://gitee.com/dingyiyun/Star-Pick/raw/master/xingshiqutu-1.4.5.apk",
-  "size": 1965366,
-  "sha256": "9ffdc88cecd2d5e669f9e1d67303e99f9d633a563f5fc39f97204f211a178a12"
+  "size": 1961270,
+  "sha256": "f89da4766994ec229739307cddf17a239eeecd93b69ec5163fed64a57fc8eece"
 }
