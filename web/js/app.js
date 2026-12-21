@@ -2,7 +2,7 @@
   'use strict';
 
   const APP_VERSION = "1.4.4";
-  var APP_VERSION_CODE = 385;
+  var APP_VERSION_CODE = 388;
   var REMOTE_BASE = 'https://gitee.com/dingyiyun/Star-Pick/raw/master';
   var REPO_PAGE = 'https://gitee.com/dingyiyun/Star-Pick';
   var API_BASE = 'https://api.videoparse.cn';
