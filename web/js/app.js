@@ -1,8 +1,8 @@
 (function () {
   'use strict';
 
-  const APP_VERSION = "1.4.4";
-  var APP_VERSION_CODE = 388;
+  const APP_VERSION = "1.4.6";
+  var APP_VERSION_CODE = 389;
   var REMOTE_BASE = 'https://gitee.com/dingyiyun/Star-Pick/raw/master';
   var REPO_PAGE = 'https://gitee.com/dingyiyun/Star-Pick';
   var API_BASE = 'https://api.videoparse.cn';
@@ -59,6 +59,12 @@
   var MAX_SAVES = 60;
   var MAX_RECORDS = 80;
   var CHANGELOG = [
+    {
+      version: '1.4.6',
+      notes: [
+        '修复音乐播放页开启自动隐藏底部栏后，底栏隐藏时播放控件没有随屏幕尺寸自适应的问题。'
+      ]
+    },
     {
       version: '1.4.4',
       notes: [

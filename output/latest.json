@@ -1,10 +1,10 @@
 {
-  "version": "1.4.4",
-  "versionCode": 388,
+  "version": "1.4.6",
+  "versionCode": 389,
   "publishedAt": "2026-12-21",
   "force": 0,
-  "content": "新增观看广告获取解析次数功能（不影响进群授权）。",
-  "url": "https://gitee.com/dingyiyun/Star-Pick/raw/master/xingshiqutu-1.4.4.apk",
+  "content": "修复音乐播放页开启自动隐藏底部栏后，底栏隐藏时播放控件没有随屏幕尺寸自适应的问题。",
+  "url": "https://gitee.com/dingyiyun/Star-Pick/raw/master/xingshiqutu-1.4.6.apk",
   "size": 1957174,
-  "sha256": "6d01c80d6fff3aeb27e7ebb6ce7d3e0af8e3ca833eb761c804660b0f01fc18c4"
+  "sha256": "2def11c4d265aa81e5a596cbb7db3a13a4568325983bfca5e55e4c73ed5fa616"
 }

@@ -9482,8 +9482,9 @@ body.music-landscape .mp-land:not(.is-rotated) { padding-left: 48px; box-sizing:
   .mp-page .mp-volume { display: none; }
   .mp-page .mp-meta { min-height: 58px; max-height: 58px; }
   .mp-page .mp-lyric { height: 22px; min-height: 22px; max-height: 22px; overflow: hidden; }
-  .mp-page .mp-lyric.is-block { height: 22px; min-height: 22px; max-height: 22px; }
-}}
+  /* 歌词块（底栏沉底 / K 歌）仍要吃满中段空白，不能再被上面那条单行高度锁死 */
+  .mp-page .mp-lyric.is-block { height: auto; min-height: 44px; max-height: none; }
+}
 
 @media (max-height: 700px) {
   .mp-page .mp-art { width: min(calc(100vw - 48px), 22dvh, 240px); }
@@ -9580,6 +9581,8 @@ body.music-landscape .mp-land:not(.is-rotated) { padding-left: 48px; box-sizing:
 .sheet-body{padding-bottom:calc(24px + var(--tabbar-space))}
 .sheet-footer{padding-bottom:calc(16px + var(--tabbar-space))}
 .page-body{padding-bottom:calc(var(--tabbar-space) + 12px) !important}
+/* 播放页自己用 .mp-root 的 padding-bottom 让位底栏（显示 96 → 沉底 32）；底栏沉底后这里也要跟着让出那条 76px，否则播放控件用不到屏幕最下面 */
+body.is-tabbar-sunk .page.mp-page .page-body{padding-bottom:0 !important}
 .page-body.music-pl-body{padding-bottom:0 !important}
 .page-body.lyr-editor-page{padding-bottom:calc(var(--tabbar-space) + 12px) !important}
 
