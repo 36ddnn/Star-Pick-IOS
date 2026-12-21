@@ -2,7 +2,7 @@
   'use strict';
 
   const APP_VERSION = "1.4.7";
-  var APP_VERSION_CODE = 391;
+  var APP_VERSION_CODE = 392;
   var REMOTE_BASE = 'https://gitee.com/dingyiyun/Star-Pick/raw/master';
   var REPO_PAGE = 'https://gitee.com/dingyiyun/Star-Pick';
   var API_BASE = 'https://api.videoparse.cn';
@@ -63,7 +63,9 @@
       version: '1.4.7',
       notes: [
         '推荐歌单现在支持每日自动更新和下拉即时刷新，并会避开最近几批已出现的歌单；刷新失败时保留原歌单并可重试。',
-        '音乐播放菜单新增设备投放，可将当前歌曲投放到同一 Wi‑Fi 下的 DLNA 设备播放；创建电台已移到添加到播放列表。'
+        '音乐播放菜单新增设备投放，可将当前歌曲投放到同一 Wi‑Fi 下的 DLNA 设备播放；创建电台已移到添加到播放列表。',
+        '修复了缓存状态显示不一致的问题：歌曲已缓存后，无论从快捷菜单还是「更多」页查看都会显示「已缓存」。',
+        '修复了播放页歌词长按切换靠左、居中、靠右无效的问题。'
       ]
     },
     {
@@ -6294,7 +6296,7 @@
     var cached = !!(entry.kept || entry.cacheDone);
     var sleep = musicSleepInfo();
     return '<div class="mm-top">' +
-        musicMenuTopBtn('cache', cached ? '已缓存' : '缓存', 'download') +
+        musicMenuTopBtn('cache', cached ? '已缓存' : '缓存', 'download', cached) +
         musicMenuTopBtn('fav', entry.fav ? '已收藏' : '收藏', 'star', !!entry.fav) +
         musicMenuTopBtn('more', '更多', 'more') +
       '</div>' +
@@ -6344,12 +6346,13 @@
     var card = layer.querySelector('.mm-card');
     card.innerHTML = musicMenuHtml(entry);
     // 菜单打开后补查一次缓存状态：已经下完但未标记的也显示「已缓存」
-    if (!(entry.kept || entry.cacheDone) && entry.source === 'url' && /^https?:\/\//i.test(String(entry.src || ''))) {
-      musicCacheReady(entry.src).then(function (done) {
+    if (musicCacheCanProbe(entry)) {
+      musicCacheSync(entry).then(function (done) {
         if (!done || musicMenuLayer !== layer) return;
         var btn = card.querySelector('[data-mm="cache"]');
         var label = btn && btn.querySelector('span');
         if (label) label.textContent = '已缓存';
+        if (btn) btn.classList.add('is-on');
       }).catch(function () { });
     }
 
@@ -6690,6 +6693,23 @@
     return false;
   }
 
+  function musicCacheCanProbe(entry) {
+    if (!entry || entry.kept || entry.cacheDone) return false;
+    if (entry.source !== 'url') return false;
+    var target = String(entry.src || '');
+    return /^https?:\/\//i.test(target) && !/^https?:\/\/127\.0\.0\.1/i.test(target);
+  }
+
+  // 把「文件已经缓存」写回条目，让快捷菜单和「更多」页读同一份状态
+  async function musicCacheSync(entry) {
+    if (!entry) return false;
+    if (entry.kept || entry.cacheDone) return true;
+    if (!musicCacheCanProbe(entry)) return false;
+    var done = await musicCacheReady(entry.src);
+    if (done) entry.cacheDone = true;
+    return done;
+  }
+
   // 缓存上限：按首数（100–2000）或按文件大小（100MB–64G），存在音乐设置里
   function musicCacheLimit() {
     var music = musicSettings();
@@ -6808,13 +6828,19 @@
   // 缓存歌曲：音频整段落到 AudioCache 并标成常驻，之后播放不再找服务器要地址
   async function musicCacheCurrent() {
     var entry = musicCurrent();
-    if (!entry) { toast('先播放一首歌'); return; }
-    if (entry.kept) { toast('这首已经缓存过了'); return; }
-    if (entry.source !== 'url') { toast('本地文件，不用再缓存'); return; }
+    if (!entry) { toast('先播放一首歌'); return false; }
+    if (entry.kept || entry.cacheDone) { toast('这首已经缓存过了'); return true; }
+    if (entry.source !== 'url') { toast('本地文件，不用再缓存'); return false; }
     var url = String(entry.src || '');
     if (!/^https?:\/\//i.test(url) || /^https?:\/\/127\.0\.0\.1/i.test(url)) {
       toast('这首暂时没有在线地址，换一首试试');
-      return;
+      return false;
+    }
+    if (await musicCacheReady(url)) {
+      entry.cacheDone = true;
+      musicUpdate();
+      toast('这首已经缓存过了');
+      return true;
     }
     toast('正在缓存…');
     if (!entry.cover || !entry.lyrics) {
@@ -6826,11 +6852,14 @@
     try { result = await nativeAsync('audioCacheKeep', [url], null, 120000); } catch (error) { result = null; }
     if (result && result.ok) {
       entry.kept = true;
+      entry.cacheDone = true;
       persistSoon();
       musicUpdate();
       toast('已缓存到本地');
+      return true;
     } else {
       toast(result && result.error ? result.error : '缓存失败，检查一下网络');
+      return false;
     }
   }
 
@@ -6845,6 +6874,7 @@
     try { result = await nativeAsync('audioCacheKeep', [url], null, 120000); } catch (error) { result = null; }
     if (result && result.ok) {
       entry.kept = true;
+      entry.cacheDone = true;
       persistSoon();
       return true;
     }
@@ -18867,8 +18897,12 @@
           if (!audioCleared || !audioCleared.ok) failed = true;
         } catch (error) { failed = true; }
         (state.data.playlist || []).forEach(function (entry) {
-          if (entry && entry.source === 'url') entry.kept = false;
+          if (entry && entry.source === 'url') {
+            entry.kept = false;
+            entry.cacheDone = false;
+          }
         });
+        musicCacheReadyCache = {};
         onlineCache = { bytes: 0, count: 0 };
       }
       if (selected.onlineMeta) {
@@ -19113,14 +19147,20 @@
       if (!current) { toast('还没有歌曲'); return; }
       openSongInfoSheet(current, null, {});
     }, 'edit'));
+    function refreshCacheRow() {
+      if (!cacheRow) return;
+      var value = cacheRow.querySelector('.setting-value');
+      if (value) value.textContent = musicCacheRowValue(musicCurrent()) || '未缓存';
+    }
     var cacheRow = settingRow('缓存歌曲', '', musicCacheRowValue(entry) || '未缓存', function () {
-      musicCacheCurrent();
-      setTimeout(function () {
-        var value = cacheRow.querySelector('.setting-value');
-        if (value) value.textContent = musicCacheRowValue(musicCurrent()) || '未缓存';
-      }, 800);
+      musicCacheCurrent().then(refreshCacheRow, refreshCacheRow);
     }, 'download');
     body.appendChild(cacheRow);
+    if (musicCacheCanProbe(entry)) {
+      musicCacheSync(entry).then(function (done) {
+        if (done) refreshCacheRow();
+      }).catch(function () { });
+    }
     return body;
   }
 

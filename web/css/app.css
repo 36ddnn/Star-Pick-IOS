@@ -9433,8 +9433,16 @@ body.music-landscape .mp-land:not(.is-rotated) { padding-left: 48px; box-sizing:
   justify-content: flex-start;
   overflow: hidden;
 }
-.mp-page .mp-lyric.is-block { align-self: stretch; max-height: none; overflow-y: auto; }
+.mp-page .mp-lyric.is-block { align-self: stretch; align-items: stretch; max-height: none; overflow-y: auto; }
+.mp-page .mp-lyric:not(.is-block)[data-lv-align="center"] { justify-content: center; }
+.mp-page .mp-lyric:not(.is-block)[data-lv-align="right"] { justify-content: flex-end; }
 .mp-page .mp-lyric.is-karaoke.is-block { justify-content: center; }
+.mp-page .mp-lyric.is-karaoke.is-block[data-lv-align="center"] .mp-lyric-line { text-align: center; }
+.mp-page .mp-lyric.is-karaoke.is-block[data-lv-align="right"] .mp-lyric-line { text-align: right; }
+.mp-page .mp-lyric.is-karaoke:not(.is-block)[data-lv-align="center"] .mp-karaoke-stack { width: auto; align-items: center; }
+.mp-page .mp-lyric.is-karaoke:not(.is-block)[data-lv-align="right"] .mp-karaoke-stack { width: auto; align-items: flex-end; }
+.mp-page .mp-lyric.is-karaoke:not(.is-block)[data-lv-align="center"] .mp-lyric-line { text-align: center; }
+.mp-page .mp-lyric.is-karaoke:not(.is-block)[data-lv-align="right"] .mp-lyric-line { text-align: right; }
 
 /* 宽屏 / 横屏：封面左、信息与控件右，两栏都固定在自己的列里 */
 @media (min-width: 760px) and (min-aspect-ratio: 5 / 4) {
