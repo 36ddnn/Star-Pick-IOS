@@ -133,7 +133,7 @@ struct SettingsView: View {
 
     // MARK: 分组与导航行
     @ViewBuilder
-    private func section<Content: View>(_ title: String, @ViewBuilder _ content: () -> Content) -> some View {
+    private func section<Content: View>(_ title: String, @ViewBuilder _ content: @escaping () -> Content) -> some View {
         VStack(alignment: .leading, spacing: XSMetrics.s2) {
             Text(title)
                 .font(XSFont.headline)
