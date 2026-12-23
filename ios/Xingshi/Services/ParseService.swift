@@ -32,8 +32,10 @@ enum XSParseService {
 
     private static func responseMessage(_ text: String) -> String {
         if let json = XSHTTP.decodeJSONDictionary(text) {
-            if let msg = json.string("msg"), !msg.isEmpty { return XSText.stripTags(msg) }
-            if let msg = json.string("message"), !msg.isEmpty { return XSText.stripTags(msg) }
+            let msg = json.string("msg")
+            if !msg.isEmpty { return XSText.stripTags(msg) }
+            let message = json.string("message")
+            if !message.isEmpty { return XSText.stripTags(message) }
         }
         return XSText.stripTags(text).trimmingCharacters(in: .whitespacesAndNewlines)
     }

@@ -50,10 +50,15 @@ struct MaterialView: View {
         }
     }
 
+    private var materialHeading: String {
+        let heading = app.materialMeta["heading"] ?? ""
+        return heading.isEmpty ? "素材" : heading
+    }
+
     private var header: some View {
         HStack(alignment: .firstTextBaseline) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(app.materialMeta["heading"]?.isEmpty == false ? app.materialMeta["heading"]! : "素材")
+                Text(materialHeading)
                     .font(XSFont.title)
                     .foregroundStyle(theme.ink)
                 if let sub = app.materialMeta["subheading"], !sub.isEmpty {

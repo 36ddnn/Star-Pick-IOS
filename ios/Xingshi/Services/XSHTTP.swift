@@ -133,5 +133,5 @@ func onMain(_ work: @escaping @Sendable () -> Void) {
 
 @inline(__always)
 func onMainAsync(_ work: @escaping @Sendable () async -> Void) {
-    await MainActor.run { Task { await work() } }
+    Task { @MainActor in await work() }
 }
