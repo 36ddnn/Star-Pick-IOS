@@ -12,6 +12,9 @@ android/assets/www/
 node_modules/
 output/*.apk
 output/*.idsig
+output/*.ipa
+output/*.ipa.sha256
+output/ipa-download/
 tests/property/last-run.json
 *.log
 tests/perf/last-run.json

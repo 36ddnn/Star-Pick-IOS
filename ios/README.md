@@ -14,7 +14,13 @@
 2. 在 Xingshi target 的 Signing & Capabilities 里选择自己的 Team（工程里 `DEVELOPMENT_TEAM` 为空）。
 3. 选择模拟器或真机直接 Run。真机保存视频/实况到相册需要授予「照片」权限；应用切到后台播放音乐需要真机（模拟器无后台音频）。
 
-> 交付环境是 Windows，没有 Xcode / Swift 编译器，因此本工程只做了源码静态复核，**尚未在 Xcode 里实际编译或真机运行**；首次在 Mac 上打开若出现编译告警或个别 API 签名差异，请以 Xcode 报错为准修正。
+## 云构建（已跑通）
+
+交付环境是 Windows，没有 Xcode / Swift 编译器。已通过 GitHub Actions 的 macOS 15 Intel 托管机用 Xcode 16.4 完成无签名归档，生成 `output/xingshi-1.4.7-393-unsigned.ipa`（仅表示编译、链接、打包通过，尚未真机运行验证）。
+
+- 工作流：`.github/workflows/ios-ipa.yml`（`workflow_dispatch` 或推送 `ios/**` 触发），产物为未签名 IPA 与 SHA-256 两个 artifact。
+- 托管机排队期间若未分配到机器会被取消；`.github/workflows/requeue-ios-ipa.yml` 仅在“任务从未分配到 runner、也没有执行任何步骤”时自动重跑，不会掩盖真正的编译错误。
+- 未签名 IPA 不能直接装到未越狱 iPhone：需要 Mac 上用 Xcode 打开本工程、选择自己的 Team 后 Run，或用开发者证书对归档重新签名。个人免费 Team 的签名 7 天有效。
 
 ## 目录
 
@@ -41,10 +47,11 @@ ios/Xingshi/
   Views/ThemeAppearanceView.swift 深浅色与 10 种强调色
   Views/RootView.swift      TabView、全局 Toast、加载浮层、迷你播放条
   Views/AboutView.swift     关于、版本、检查更新
-  Resources/Info.plist      权限说明（照片读取/写入、后台音频、ATS）与 URL Scheme xingshi://
   Resources/secrets.dat     与 Android 版同源的解析接口配置（AES-GCM 加密封装）
   Resources/PrivacyInfo.xcprivacy
 ```
+
+`ios/Info.plist` 位于工程目录（不在同步资源目录内）以避免与资源拷贝冲突。
 
 ## 与 Android 版的差异
 
