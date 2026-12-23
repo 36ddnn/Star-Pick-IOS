@@ -51,7 +51,7 @@ struct MaterialView: View {
     }
 
     private var materialHeading: String {
-        let heading = app.materialMeta["heading"] ?? ""
+        let heading = app.data.materialMeta["heading"] ?? ""
         return heading.isEmpty ? "素材" : heading
     }
 
@@ -61,7 +61,7 @@ struct MaterialView: View {
                 Text(materialHeading)
                     .font(XSFont.title)
                     .foregroundStyle(theme.ink)
-                if let sub = app.materialMeta["subheading"], !sub.isEmpty {
+                if let sub = app.data.materialMeta["subheading"], !sub.isEmpty {
                     Text(sub)
                         .font(XSFont.caption)
                         .foregroundStyle(theme.muted)
