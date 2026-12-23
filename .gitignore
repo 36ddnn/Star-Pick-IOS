@@ -15,3 +15,10 @@ output/*.idsig
 tests/property/last-run.json
 *.log
 tests/perf/last-run.json
+
+# iOS 构建产物与用户数据
+ios/build/
+ios/DerivedData/
+**/xcuserdata/
+**/*.xcuserstate
+.DS_Store
