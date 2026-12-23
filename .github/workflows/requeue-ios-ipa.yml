@@ -1,0 +1,36 @@
+name: Requeue starved iOS build
+
+on:
+  workflow_run:
+    workflows: ["Build unsigned iOS IPA"]
+    types: [completed]
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  requeue:
+    runs-on: ubuntu-latest
+    if: >-
+      github.event.workflow_run.conclusion == 'failure' &&
+      github.event.workflow_run.run_attempt < 15
+    steps:
+      - name: Requeue only when no hosted runner was acquired
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          set -euo pipefail
+          jobs_json=$(gh api "repos/$REPO/actions/runs/$RUN_ID/jobs?per_page=100")
+          total=$(echo "$jobs_json" | jq '.jobs | length')
+          with_runner=$(echo "$jobs_json" | jq '[.jobs[] | select(.runner_name != null and .runner_name != "")] | length')
+          with_steps=$(echo "$jobs_json" | jq '[.jobs[] | select((.steps | length) > 0)] | length')
+          echo "jobs=$total with_runner=$with_runner with_steps=$with_steps"
+          if [ "$total" -gt 0 ] && [ "$with_runner" -eq 0 ] && [ "$with_steps" -eq 0 ]; then
+            gh run rerun "$RUN_ID" --repo "$REPO"
+            echo "Requeued run $RUN_ID because GitHub never assigned a runner"
+          else
+            echo "The build actually ran; leaving the failure for code fixes"
+          fi
