@@ -1,9 +1,0 @@
-{
-  "name": "xingshiqutu",
-  "version": "1.0.0",
-  "private": true,
-  "description": "星拾取图 Android WebView app assets",
-  "scripts": {
-    "test:property": "node tests/property/run.mjs"
-  }
-}
